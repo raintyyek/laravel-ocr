@@ -606,7 +606,8 @@ $doc->total->value->amount;         // "424.00"
 $doc->total->value->currency;       // "MYR"
 $doc->taxTotal->value->amount;      // "24.00"
 $doc->payment->method;              // "bank_transfer"
-$doc->payment->reference;           // "FT26071500123"
+$doc->payment->reference;           // "FT26071500123"  (the first reference)
+$doc->payment->references;          // ["802328", "20260807P321dxf…"] — slips often carry several
 
 foreach ($doc->lineItems as $item) {
     $item->description; $item->quantity; $item->unitPrice; $item->amount;

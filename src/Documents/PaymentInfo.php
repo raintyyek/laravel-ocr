@@ -15,7 +15,7 @@ final class PaymentInfo
     public function __construct(
         /** e.g. "cash", "card", "bank_transfer", "e_wallet", "cheque". */
         public readonly ?string $method = null,
-        /** Human-facing payment reference / approval code. */
+        /** Human-facing payment reference / approval code (the primary one). */
         public readonly ?string $reference = null,
         /** Gateway/bank transaction id. */
         public readonly ?string $transactionId = null,
@@ -27,6 +27,14 @@ final class PaymentInfo
         public readonly ?string $accountNumber = null,
         /** True/false/null (unknown) whether the document is marked paid. */
         public readonly ?bool $paid = null,
+        /**
+         * Every reference found on the slip, in reading order. Slips often carry
+         * several (e.g. a bank "Reference No." plus a "DuitNow Ref No."), so
+         * {@see $reference} is just the first of these.
+         *
+         * @var list<string>
+         */
+        public readonly array $references = [],
     ) {
     }
 
@@ -38,6 +46,7 @@ final class PaymentInfo
         return [
             'method'         => $this->method,
             'reference'      => $this->reference,
+            'references'     => $this->references,
             'transaction_id' => $this->transactionId,
             'terms'          => $this->terms,
             'card_last4'     => $this->cardLast4,

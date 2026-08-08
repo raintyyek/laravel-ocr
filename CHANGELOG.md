@@ -10,6 +10,43 @@ See [VERSIONING.md](VERSIONING.md) for the release policy and roadmap.
 
 _Nothing yet._
 
+## [1.3.0] - 2026-07-16
+
+### Added
+
+- **`PaymentInfo::$references`** — every reference found on a slip, in reading
+  order. Slips routinely carry more than one (a bank `Reference No.` *and* a
+  `DuitNow Ref No.`); `reference` remains the first of them.
+
+### Improved — payment-slip accuracy
+
+- **Type-aware label/value matching.** Mobile screens emit a run of labels then
+  a run of values, often in a *different* order (labels
+  `Reference No. / Date & Time / Money Paid` → values `RM 125.00 / 802328 /
+  07/08/2026`). Values are now matched to labels by shape (money / date / id /
+  name) instead of position.
+- **References split across lines are rejoined** in three shapes: label split
+  (`Transaction <part1>` / `reference` / `<part2>`), head-above-label
+  (`<part1>` / `Wallet Ref` / `<part2>`), and a tail stranded below the next
+  label.
+- **Reference values are validated** — prose such as `QR PAYMENT` or a stray
+  `To` is no longer accepted as a reference (a reference has no spaces and at
+  least one digit).
+- **Merchant names wrapped across lines are rejoined** (`AB & DE` /
+  `Restaurant`), absorbing only a single trailing word so neighbouring entries
+  like `Public Bank Berhad/` are never swallowed.
+- **Unlabeled headline amount and timestamp** are picked up on slips that print
+  them as bare lines (`MYR 85.00`, `07 Aug 2026 10:00:12 AM`).
+- Recognises more slip vocabulary: `Transaction Summary`, `Money Paid`,
+  `Recipient Name` / `Recipient reference`, `To`, `Duit Now` (spaced),
+  `日期/时间`, `商家`, `交易类型`, `电子钱包参考编号`, status/chrome words.
+- Fixed `QR PAYMENT` being read as an e-wallet method, and `Duit Now` (spaced)
+  not being recognised as a bank transfer.
+
+### Testing
+
+- Corpus grown to **37 documents / 310 target fields**, still gated at **100%**.
+
 ## [1.2.0] - 2026-07-16
 
 ### Fixed

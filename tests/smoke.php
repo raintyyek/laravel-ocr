@@ -44,6 +44,7 @@ namespace {
             'amount_paid' => $doc->amountPaid?->value->amount,
             'balance_due' => $doc->balanceDue?->value->amount,
             'payment_reference' => $doc->payment?->reference,
+            'payment_references' => implode('|', $doc->payment?->references ?? []),
             'payment_method' => $doc->payment?->method,
             'paid' => $doc->payment?->paid,
             'line_items_min' => count($doc->lineItems),

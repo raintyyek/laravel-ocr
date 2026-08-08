@@ -325,6 +325,56 @@ return [
         ],
     ],
     [
+        'name' => 'QR slip without a date, reference wrapped around its label',
+        'locale' => 'en_MY',
+        'text' => "Το\nAB & DE Restaurant\nAmount\n55.00 MYR\nRecipient reference\nQR PAYMENT\nTransaction 20260808D320QE167\nreference\n096203\nDuit Now",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'AB & DE Restaurant',
+            'amount_paid' => '55.00', 'total' => '55.00',
+            'payment_reference' => '20260808D320QE167096203',
+            'payment_method' => 'bank_transfer',
+            // No date anywhere on the slip: the reference's leading 20260808 must
+            // not be mistaken for one.
+            'payment_date' => null,
+        ],
+    ],
+    [
+        'name' => 'bank app transaction summary with wrapped recipient name',
+        'locale' => 'en_MY',
+        'text' => "Celcom Digi... 11:53\nVOLTE\nSuccessful\nTransaction Summary\nMYR 85.00\n07 Aug 2026 10:00:12 AM\nReference No.\nTo\n23123278\nAB & DE\nRestaurant\nPublic Bank Berhad/\nPublic Islamic Bank\nBerhad 123631523\nNickname\nFrom\nAB DE\nCURRENT ACCOUNT\n12345678\nWhen\nToday, 07 Aug 2026\nDone",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'AB & DE Restaurant',
+            'amount_paid' => '85.00', 'total' => '85.00',
+            'payment_date' => '2026-08-07 10:00:12',
+            'payment_reference' => '23123278', 'paid' => true,
+        ],
+    ],
+    [
+        'name' => 'DuitNow QR slip with two references and shuffled label block',
+        'locale' => 'en_MY',
+        'text' => "Reference No.\nDate & Time\nMoney Paid\nRM 125.00\n802328\n07/08/2026 01:09:15 PM\nDuitNow Ref No. 20260807P321dxfMYS30321R532\nDuitNow Status Code\n672128\nU000\nPayment Method\nDuitNow QR\nDuit Now\nRecipient Name\nAB & DE Restaurant\nRecipient's Bank\nPUBLIC BANK BERHAD\nFrom Account\nAE & CD\n******5678\nPUBLIC BANK\nPUBLIC ISLAMIC BANK\nPublic Bank Berhad 125434632253 (2145-H)\nPublic Islamic Bank Berhad 1223145323 (12356-V)",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'AB & DE Restaurant',
+            'amount_paid' => '125.00', 'total' => '125.00',
+            'payment_date' => '2026-08-07 13:09:15',
+            'payment_reference' => '802328',
+            'payment_references' => '802328|20260807P321dxfMYS30321R532672128',
+            'payment_method' => 'bank_transfer',
+        ],
+    ],
+    [
+        'name' => 'Simplified Chinese e-wallet QR slip with two references',
+        'locale' => 'zh_CN',
+        'text' => "1:29 1\n商家\n交易类型\nRM 55.00\n已付\nAB & DE Restaurant\nD\nDuit Now QR\nDuit Now\nDuitNow 参考编号 20260807TNdreqw42356fasd\n日期/时间\n3885\n07/08/2026 13:19:28\n电子钱包参考编号 20260807101eqw001das0eqwTNeqweqw\n付款方式\nMY17eqwe2tert354352\n电子钱包余额\n参加我们的奖励计划,每消费RM1即可获得1分,并兑换奖励!\n立即参加\n完成",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'AB & DE Restaurant',
+            'amount_paid' => '55.00', 'total' => '55.00',
+            'payment_date' => '2026-08-07 13:19:28',
+            'payment_references' => '20260807TNdreqw42356fasd3885|20260807101eqw001das0eqwTNeqweqwMY17eqwe2tert354352',
+            'paid' => true,
+        ],
+    ],
+    [
         'name' => 'Traditional Chinese invoice with business tax',
         'locale' => 'zh_TW',
         'text' => "台灣科技股份有限公司\n統一發票\n發票號碼：TW-5001\n日期：2026年7月16日\n小計 NT\$ 500.00\n營業稅 5% NT\$ 25.00\n總計 NT\$ 525.00",

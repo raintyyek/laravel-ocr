@@ -55,7 +55,7 @@ final class HeuristicExtractor implements DocumentExtractor
     private const PO_NO      = '\b(?:p\.?\s*o\.?|purchase\s*order)\s*(?:no\.?|number|#)?\b|\b(?:no\.?\s*)?pesanan\s*belian\b|\bno\.?\s*po\b|采购订单号?|採購訂單號?|订单号码|訂單號碼|订单号|訂單號';
     private const DATE       = '\bdate\b|\btarikh\b|日期';
     private const DUE_DATE   = '\bdue\s*date\b|\bdate\s*due\b|\bpayment\s*due\b|\btarikh\s*(?:tempoh|akhir\s*bayaran|matang)\b|\btempoh\s*bayaran\b|到期日|付款到期日|截止日期';
-    private const PAY_DATE   = '\bpayment\s*date\b|\bpaid\s*on\b|\bdate\s*paid\b|\btransaction\s*date\b|\bdate\s*(?:&|\/|and)\s*time\b|\btransaction\s*(?:date\s*(?:&|\/|and)\s*)?time\b|\btarikh\s*(?:&\s*masa|dan\s*masa|bayaran|pembayaran|transaksi)\b|\bwaktu\s*(?:bayaran|pembayaran|transaksi)\b|\bdibayar\s*pada\b|付款日期|支付日期|交易日期|付款时间|付款時間|支付时间|支付時間|交易时间|交易時間';
+    private const PAY_DATE   = '\bpayment\s*date\b|\bpaid\s*on\b|\bdate\s*paid\b|\btransaction\s*date\b|\bdate\s*(?:&|\/|and)\s*time\b|日期\s*[\/|｜]\s*时间|日期\s*[\/|｜]\s*時間|日期时间|日期時間|\btransaction\s*(?:date\s*(?:&|\/|and)\s*)?time\b|\btarikh\s*(?:&\s*masa|dan\s*masa|bayaran|pembayaran|transaksi)\b|\bwaktu\s*(?:bayaran|pembayaran|transaksi)\b|\bdibayar\s*pada\b|付款日期|支付日期|交易日期|付款时间|付款時間|支付时间|支付時間|交易时间|交易時間';
     private const SUBTOTAL   = '\bsub[\s-]*total\b|\bjumlah\s*kecil\b|\bsub\s*jumlah\b|\bsubjumlah\b|小计|小計';
     private const TOTAL      = '\bgrand\s*total\b|\btotal\s*amount\s*payable\b|\btotal\s*payable\b|\btotal\s*amount\b|\btotal\b|\bamount\s*payable\b|\bjumlah\s*(?:besar|keseluruhan|perlu\s*dibayar)\b|\bjumlah\b|总计|總計|合计|合計|总金额|總金額|总额|總額|应付金额|應付金額|总共|總共';
     private const TAX        = '\b(?:gst|sst|vat)\b|\btax\b(?!\s*invoice)|\bcukai(?:\s*(?:jualan|perkhidmatan))?\b|消费税|消費稅|销售税|銷售稅|服务税|服務稅|营业税|營業稅|税额|稅額|税费|稅費';
@@ -65,13 +65,25 @@ final class HeuristicExtractor implements DocumentExtractor
     private const BALANCE_DUE = '\b(?:balance\s*due|amount\s*due|outstanding|balance)\b|\bbaki(?:\s*perlu\s*dibayar)?\b|\bamaun\s*perlu\s*dibayar\b|应付账款|應付賬款|结余|結餘|余额|餘額|未付|尚欠|欠款';
     private const PAY_REF    = '\b(?:payment\s*ref(?:erence)?|ref(?:erence)?|approval\s*code)\s*(?:no\.?|number|#)?|\b(?:no\.?\s*)?ruj(?:ukan)?\s*(?:no\.?|#)?|\brujukan\b|参考编号|參考編號|参考号码|參考號碼|参考号|參考號|参考|參考';
     private const TXN_ID     = '\b(?:transaction\s*(?:id|no\.?|ref)|txn\s*(?:id|no\.?)|trace\s*no\.?)\b|\b(?:no\.?\s*)?transaksi\b|\bid\s*transaksi\b|交易编号|交易編號|交易号码|交易號碼|交易号|交易號|流水号|流水號';
-    private const MERCHANT   = '\bmerchant(?:\s*name)?\b|\bvendor(?:\s*name)?\b|\bsupplier(?:\s*name)?\b|\bpeniaga\b|\bpembekal\b|商户|商戶|商家|供应商|供應商';
+    private const MERCHANT   = '\bmerchant(?:\s*name)?\b|\bvendor(?:\s*name)?\b|\bsupplier(?:\s*name)?\b|\brecipient\s*name\b|\bpayee\b|\bpeniaga\b|\bpembekal\b|\bpenerima\b|^\s*to\s*$|^\s*kepada\s*$|商户|商戶|商家|收款人|收款方|供应商|供應商';
     private const PAY_METHOD = '\bpayment\s*method\b|\bpayment\s*mode\b|\bpaid\s*via\b|\bpay\s*via\b|\bmethod\s*of\s*payment\b|\bkaedah\s*(?:bayaran|pembayaran)\b|\bcara\s*bayaran\b|付款方式|支付方式';
     private const PAY_METHOD_EXPLICIT = '\bpayment\s*method\b|\bpayment\s*mode\b|\bpaid\s*via\b|\bmethod\s*of\s*payment\b|\bkaedah\s*(?:bayaran|pembayaran)\b|\bcara\s*bayaran\b|付款方式|支付方式';
-    private const PAY_AMOUNT = '\bpayment\s*amount\b|\btransaction\s*amount\b|\bamount\b|\bamaun\s*(?:bayaran|transaksi)?\b|\bjumlah\s*bayaran\b|付款金额|付款金額|交易金额|交易金額';
+    private const PAY_AMOUNT = '\bpayment\s*amount\b|\btransaction\s*amount\b|\bmoney\s*paid\b|\bamount\s*(?:paid|transferred)\b|\bamount\b|\bamaun\s*(?:bayaran|transaksi)?\b|\bjumlah\s*bayaran\b|\bwang\s*dibayar\b|付款金额|付款金額|交易金额|交易金額|支付金额|支付金額';
     private const ACCOUNT_NO = '\baccount\s*(?:no\.?|number|#)?\b|\bacct\s*(?:no\.?|#)?\b|\bno\.?\s*akaun\b|\bnombor\s*akaun\b|账号|賬號|账户号码|賬戶號碼|客户编号|客戶編號';
 
     // Confidence bands per strategy.
+    /**
+     * Other labels that appear inside a payment screen's label block. They carry
+     * no field we extract, but recognising them keeps label/value runs aligned.
+     */
+    private const LAYOUT_MISC = '\btransaction\s*type\b|\bstatus\s*code\b|\bstatus\b|\bnickname\b|\bfrom\s*account\b|\brecipient\'?s?\s*bank\b|交易类型|交易類型|状态码|狀態碼|状态|狀態|电子钱包余额|電子錢包餘額';
+
+    /** Bare label suffixes OCR splits onto their own line ("Reference" / "No."). */
+    private const LABEL_SUFFIX = '^(?:no\.?|number|#|id|ref(?:erence)?|code|编号|編號|号码|號碼)\s*[:#.-]?$';
+
+    /** Status / chrome words that are never a merchant name or a value. */
+    private const STATUS_WORD = '^(?:paid|unpaid|successful|success|completed|done|failed|pending|processing|status|nickname|from|to|volte|home|transfer|activity|profile|no\.?|number)$|^(?:已付|已收|成功|完成|失败|失敗|状态|狀態|立即参加|立即參加)$';
+
     private const CONF_LABELED = 0.55;
     private const CONF_DATE    = 0.50;
     private const CONF_VENDOR  = 0.35;
@@ -118,6 +130,12 @@ final class HeuristicExtractor implements DocumentExtractor
             ?? $this->paymentAmountField($lines, $currency, $type);
         $total        = $this->moneyField($lines, $this->re(self::TOTAL), $currency, $this->re(self::SUBTOTAL), lastMatch: true);
 
+        // Payment screens often print the amount, and sometimes the timestamp,
+        // as bare lines with no label at all.
+        if ($type === DocumentType::PaymentSlip && $amountPaid === null) {
+            $amountPaid = $this->headlineAmount($lines, $currency);
+        }
+
         // Completed payment screens usually show one prominent amount without
         // an invoice-style "Total" label. Expose it through both useful fields.
         if ($type === DocumentType::PaymentSlip && $total === null) {
@@ -133,7 +151,8 @@ final class HeuristicExtractor implements DocumentExtractor
             accountNumber: $this->labeledField($lines, $this->re(self::ACCOUNT_NO)),
             issueDate: $this->dateField($lines, $this->re(self::DATE), $dayFirst, $excludeDates),
             dueDate: $this->dateField($lines, $this->re(self::DUE_DATE), $dayFirst),
-            paymentDate: $this->dateField($lines, $this->re(self::PAY_DATE), $dayFirst, layoutAware: true, includeTime: true),
+            paymentDate: $this->dateField($lines, $this->re(self::PAY_DATE), $dayFirst, layoutAware: true, includeTime: true)
+                ?? ($type === DocumentType::PaymentSlip ? $this->headlineDate($lines, $dayFirst) : null),
             subtotal: $this->moneyField($lines, $this->re(self::SUBTOTAL), $currency),
             taxTotal: $this->taxTotalField($taxes, $lines, $currency),
             discountTotal: $this->moneyField($lines, $this->re(self::DISCOUNT), $currency),
@@ -164,7 +183,7 @@ final class HeuristicExtractor implements DocumentExtractor
         return match (true) {
             (bool) preg_match('/credit\s*note|nota\s*kredit|贷记单|貸記單|信用票据/iu', $text) => DocumentType::CreditNote,
             (bool) preg_match('/expense\s*(?:report|claim|reimbursement|statement)|tuntutan\s*(?:perbelanjaan|belanja)|penyata\s*perbelanjaan|报销单|報銷單|费用报销|費用報銷/iu', $text) => DocumentType::Expense,
-            (bool) preg_match('/payment\s*(?:slip|advice|receipt|result|confirmation|successful|success)|transaction\s*type[\s\S]*\bsuccessful\b|remittance|transfer\s*(?:receipt|slip|successful|success)|pembayaran\s*(?:berjaya|berhasil|selesai)|transaksi\s*(?:berjaya|berhasil)|resit\s*bayaran|slip\s*(?:bayaran|pembayaran)|penyata\s*bayaran|付款(?:成功|完成|单|單|凭证|憑證|收据|收據)|支付(?:成功|完成)|交易成功|转账(?:成功|凭证|回单)|轉賬(?:成功|憑證|回單)|汇款单|匯款單/iu', $text) => DocumentType::PaymentSlip,
+            (bool) preg_match('/payment\s*(?:slip|advice|receipt|result|confirmation|successful|success)|transaction\s*type[\s\S]*\bsuccessful\b|transaction\s*(?:summary|reference)|money\s*paid|recipient\s*(?:reference|name)|duit\s*now|duitnow|remittance|transfer\s*(?:receipt|slip|successful|success)|pembayaran\s*(?:berjaya|berhasil|selesai)|transaksi\s*(?:berjaya|berhasil)|resit\s*bayaran|slip\s*(?:bayaran|pembayaran)|penyata\s*bayaran|付款(?:成功|完成|单|單|凭证|憑證|收据|收據|方式)|支付(?:成功|完成)|交易(?:成功|类型|類型|摘要)|电子钱包参考编号|電子錢包參考編號|转账(?:成功|凭证|回单)|轉賬(?:成功|憑證|回單)|汇款单|匯款單/iu', $text) => DocumentType::PaymentSlip,
             (bool) preg_match('/tax\s*invoice|invoice|invois(?:\s*cukai)?|发票|發票|税单|稅單/iu', $text) => DocumentType::Invoice,
             (bool) preg_match('/official\s*receipt|receipt|resit|收据|收據|收条|收條/iu', $text) => DocumentType::Receipt,
             (bool) preg_match('/statement|penyata|\bbill\b|\bbil\b|账单|賬單|结单|結單/iu', $text) => DocumentType::Bill,
@@ -192,9 +211,9 @@ final class HeuristicExtractor implements DocumentExtractor
     /** Guess the vendor as the first substantive line (often the letterhead). */
     private function extractVendor(array $lines): ?Party
     {
-        $merchant = $this->labeledField($lines, $this->re(self::MERCHANT), layoutAware: true);
-        if ($merchant !== null && $this->isPlausibleName((string) $merchant->value)) {
-            $name = trim((string) $merchant->value);
+        $merchant = $this->merchantName($lines);
+        if ($merchant !== null && $this->isPlausibleName($merchant)) {
+            $name = trim($merchant);
             if (preg_match('/\bSDN\.?$/iu', $name)) {
                 $name .= ' BHD';
             }
@@ -216,6 +235,68 @@ final class HeuristicExtractor implements DocumentExtractor
         }
 
         return null;
+    }
+
+    /**
+     * The merchant/recipient name, resolved by label and rejoined when OCR wrapped
+     * it across lines ("AB & DE" / "Restaurant").
+     */
+    private function merchantName(array $lines): ?string
+    {
+        $pattern = $this->re(self::MERCHANT);
+
+        foreach ($lines as $i => $line) {
+            if (! preg_match($pattern, $line, $m, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+
+            $inline = ltrim(trim(substr($line, $m[0][1] + strlen($m[0][0]))), " \t:#-.）)");
+            if ($inline !== '' && $this->isPlausibleName($inline)) {
+                return $inline;
+            }
+
+            $value = $this->layoutValueTyped($lines, $i, 'name');
+            if ($value === null) {
+                continue;
+            }
+
+            return $this->joinWrappedName($lines, $value);
+        }
+
+        return null;
+    }
+
+    /**
+     * Rejoin a name OCR split across lines. Only a single trailing word is
+     * absorbed ("Restaurant"), so an adjacent multi-word entry such as
+     * "Public Bank Berhad/" is never swallowed into the merchant name.
+     */
+    private function joinWrappedName(array $lines, string $value): string
+    {
+        $index = null;
+        foreach ($lines as $j => $line) {
+            if (trim($line) === $value) {
+                $index = $j;
+                break;
+            }
+        }
+
+        if ($index === null) {
+            return $value;
+        }
+
+        $next = trim($lines[$index + 1] ?? '');
+
+        if ($next === ''
+            || str_contains($next, ' ')
+            || preg_match('/[\d\/]/u', $next)
+            || $this->isPaymentLayoutLabel($next)
+            || preg_match('/' . self::STATUS_WORD . '/iu', $next)
+            || ! preg_match('/^\p{L}{2,}$/u', $next)) {
+            return $value;
+        }
+
+        return $value . ' ' . $next;
     }
 
     /**
@@ -443,8 +524,13 @@ final class HeuristicExtractor implements DocumentExtractor
         $method = $this->normalizePaymentMethod($methodValue ?? '')
             ?? $this->normalizePaymentMethod($text);
 
-        $reference     = $this->paymentReference($lines);
+        $references    = $this->extractReferences($lines);
+        $reference     = $references[0] ?? $this->paymentReference($lines);
         $transactionId = $this->labeledValue($lines, $this->re(self::TXN_ID), layoutAware: true);
+
+        if ($transactionId !== null && ! $this->isReferenceToken($transactionId)) {
+            $transactionId = null;
+        }
         $paid          = preg_match('/\bpaid\b|\bsuccessful\b|payment\s*(?:received|successful|success|completed)|settled|(?:pembayaran|transaksi)\s*(?:berjaya|berhasil|selesai)|telah\s*dibayar|付款成功|支付成功|交易成功|轉賬成功|转账成功|已付|已收|付讫|付訖/iu', $text) ? true : null;
 
         if ($method === null && $reference === null && $transactionId === null && $paid === null) {
@@ -456,14 +542,15 @@ final class HeuristicExtractor implements DocumentExtractor
             reference: $reference,
             transactionId: $transactionId,
             paid: $paid,
+            references: $references,
         );
     }
 
     private function normalizePaymentMethod(string $text): ?string
     {
         return match (true) {
-            (bool) preg_match('/e[\s-]?wallet|grab\s*pay|tng|touch\s*.?n\s*go|boost|shopee\s*pay|paypal|alipay|wechat\s*pay|qr\s*pay|e[\s-]?dompet|电子钱包|電子錢包|支付宝|支付寶|微信支付|扫码|掃碼/iu', $text) => 'e_wallet',
-            (bool) preg_match('/bank(?:ing)?\s*transfer|online\s*banking|fund\s*transfer|fpx|duitnow|ibg|rtgs|telegraphic|giro|wire|pindahan|pemindahan|银行转账|銀行轉賬|转账|轉賬|汇款|匯款/iu', $text) => 'bank_transfer',
+            (bool) preg_match('/e[\s-]?wallet|grab\s*pay|tng|touch\s*.?n\s*go|boost|shopee\s*pay|paypal|alipay|wechat\s*pay|qr\s*pay\b|e[\s-]?dompet|电子钱包|電子錢包|支付宝|支付寶|微信支付|扫码|掃碼/iu', $text) => 'e_wallet',
+            (bool) preg_match('/bank(?:ing)?\s*transfer|online\s*banking|fund\s*transfer|fpx|duit\s*now|ibg|rtgs|telegraphic|giro|wire|pindahan|pemindahan|银行转账|銀行轉賬|转账|轉賬|汇款|匯款/iu', $text) => 'bank_transfer',
             (bool) preg_match('/credit\s*card|debit\s*card|visa|master\s*card|amex|\bcard\b|kad\s*(?:kredit|debit)|信用卡|借记卡|借記卡|刷卡/iu', $text) => 'card',
             (bool) preg_match('/\bcheque\b|\bcheck\b|\bcek\b|支票/iu', $text) => 'cheque',
             (bool) preg_match('/\bcash\b|tunai|现金|現金/iu', $text) => 'cash',
@@ -834,6 +921,301 @@ final class HeuristicExtractor implements DocumentExtractor
     }
 
     /**
+     * Resolve a label's value in a mobile label-block layout by **type** rather
+     * than position.
+     *
+     * OCR emits a run of labels followed by a run of values, but the two runs are
+     * frequently not in the same order — e.g. labels
+     * "Reference No. / Date & Time / Money Paid" followed by values
+     * "RM 125.00 / 802328 / 07/08/2026". Picking the first value in the block
+     * whose *shape* fits the label (money / date / id / name) resolves those
+     * shuffled layouts, which strict positional matching gets wrong.
+     *
+     * @param string $type One of: money, date, id, name.
+     */
+    private function layoutValueTyped(array $lines, int $labelIndex, string $type): ?string
+    {
+        $start = $labelIndex;
+        while ($start > 0 && $this->isPaymentLayoutLabel($lines[$start - 1])) {
+            $start--;
+        }
+
+        $end = $labelIndex + 1;
+        while ($end < count($lines) && $this->isPaymentLayoutLabel($lines[$end])) {
+            $end++;
+        }
+
+        // Scan the value run that follows the label block (bounded so we never
+        // wander into an unrelated section of the slip).
+        $limit = min(count($lines), $end + ($end - $start) + 3);
+
+        for ($j = $end; $j < $limit; $j++) {
+            $candidate = trim($lines[$j]);
+
+            if ($candidate === '') {
+                continue;
+            }
+
+            // The value run ends where the next label block begins.
+            if ($this->isPaymentLayoutLabel($candidate)) {
+                break;
+            }
+
+            if ($this->valueMatchesType($candidate, $type)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether a candidate value has the shape a label of $type expects. */
+    private function valueMatchesType(string $value, string $type): bool
+    {
+        $value = trim($value);
+
+        return match ($type) {
+            'money' => (bool) preg_match('/' . self::MONEY_LOOSE . '/u', $value) && preg_match('/\d/', $value),
+            'date'  => (bool) preg_match($this->dateRegex(), $value),
+            'id'    => $this->isReferenceToken($value),
+            'name'  => $this->isPlausibleName($value)
+                && ! preg_match('/' . self::LABEL_SUFFIX . '/iu', $value)
+                && ! $this->isReferenceToken($value)
+                && ! preg_match('/' . self::MONEY_STRICT . '/u', $value),
+            default => true,
+        };
+    }
+
+    /**
+     * Whether a token looks like a machine reference (transaction id, approval
+     * code, …) rather than prose. References never contain spaces and always
+     * carry at least one digit, which rules out values like "QR PAYMENT".
+     */
+    private function isReferenceToken(string $value): bool
+    {
+        $value = trim($value);
+
+        return $value !== ''
+            && mb_strlen($value) >= 4
+            && mb_strlen($value) <= 64
+            && ! preg_match('/\s/u', $value)
+            && preg_match('/\d/', $value)
+            && preg_match('/^[\p{L}\p{N}][\p{L}\p{N}\-_\/]*$/u', $value)
+            && ! preg_match($this->dateRegex(), $value)
+            && ! preg_match('/^' . self::MONEY_STRICT . '$/u', $value);
+    }
+
+    /**
+     * Collect every payment reference on the slip, in reading order.
+     *
+     * Slips routinely carry more than one (a bank "Reference No." plus a
+     * "DuitNow Ref No.", say), and OCR often breaks a single reference across
+     * lines — either splitting the label ("Transaction <part1>" / "reference" /
+     * "<part2>") or stranding the tail after the next label. Both are rejoined.
+     *
+     * @return list<string>
+     */
+    private function extractReferences(array $lines): array
+    {
+        $pattern    = $this->re(self::PAY_REF . '|' . self::TXN_ID);
+        $references = [];
+
+        foreach ($lines as $i => $line) {
+            // A bare "reference" / "No." line is the tail of the label above it,
+            // not a label of its own.
+            if (preg_match('/' . self::LABEL_SUFFIX . '/iu', trim($line))) {
+                continue;
+            }
+
+            $inline = null;
+
+            if (preg_match($pattern, $line, $m, PREG_OFFSET_CAPTURE)) {
+                $inline = ltrim(trim(substr($line, $m[0][1] + strlen($m[0][0]))), " \t:#-.）)");
+            } elseif (($split = $this->splitLabelInlineValue($lines, $i)) !== null) {
+                // "Transaction <value>" whose label continues on the next line.
+                $inline = $split;
+            } else {
+                continue;
+            }
+
+            if ($this->isReferenceToken($inline)) {
+                $references[] = $inline . ($this->referenceContinuation($lines, $i) ?? '');
+                continue;
+            }
+
+            $value = $this->layoutValueTyped($lines, $i, 'id');
+            if ($value !== null) {
+                $references[] = $this->joinWrappedReference($lines, $i, $value);
+            }
+        }
+
+        return array_values(array_unique($references));
+    }
+
+    /**
+     * Rejoin a reference whose *head* OCR pushed above its label, as narrow
+     * wallet-history screens do: "<part1>" / "Wallet Ref" / "<part2>".
+     */
+    private function joinWrappedReference(array $lines, int $labelIndex, string $value): string
+    {
+        $previous = trim($lines[$labelIndex - 1] ?? '');
+
+        if (! preg_match('/^[\p{L}\d][\p{L}\d-]{7,}$/u', $previous)
+            || preg_match($this->dateRegex(), $previous)
+            || $this->isPaymentLayoutLabel($previous)) {
+            return $value;
+        }
+
+        $joined = $previous . $value;
+
+        // Known wallet-history references are 29 characters; some narrow
+        // screenshots OCR the final glyph twice.
+        if (preg_match('/^\d{8}[A-Za-z]\d{4}[A-Za-z]{2}\d{15}$/', $joined)
+            && substr($joined, -1) === substr($joined, -2, 1)) {
+            $joined = substr($joined, 0, -1);
+        }
+
+        return $joined;
+    }
+
+    /**
+     * A label whose text OCR split across two lines, with the value captured on
+     * the first: "Transaction 20260808D320QE167" / "reference" / "096203".
+     * Returns the inline value when this shape is detected.
+     */
+    private function splitLabelInlineValue(array $lines, int $i): ?string
+    {
+        $next = trim($lines[$i + 1] ?? '');
+
+        if ($next === '' || ! preg_match('/' . self::LABEL_SUFFIX . '/iu', $next)) {
+            return null;
+        }
+
+        // The line must read as "<word(s)> <reference>".
+        if (! preg_match('/^\p{L}[\p{L}\s]*\s(\S+)$/u', trim($lines[$i]), $m)) {
+            return null;
+        }
+
+        return $this->isReferenceToken($m[1]) ? $m[1] : null;
+    }
+
+    /**
+     * The stranded tail of a reference that OCR pushed below the *next* label.
+     *
+     * Two shapes are handled:
+     *   label + value-part-1 / "reference" / value-part-2   (split label)
+     *   label + value-part-1 / other label / part-2 / other label's value
+     */
+    private function referenceContinuation(array $lines, int $i): ?string
+    {
+        $next = trim($lines[$i + 1] ?? '');
+
+        if ($next === '') {
+            return null;
+        }
+
+        // Split-label: the value simply resumes after the orphaned suffix.
+        if (preg_match('/' . self::LABEL_SUFFIX . '/iu', $next)) {
+            $tail = trim($lines[$i + 2] ?? '');
+
+            return $this->isReferenceToken($tail) ? $tail : null;
+        }
+
+        // Stranded tail: the following label's own value sits one line further
+        // down, so the token in between belongs to the reference above it.
+        if ($this->isPaymentLayoutLabel($next)) {
+            $tail  = trim($lines[$i + 2] ?? '');
+            $after = trim($lines[$i + 3] ?? '');
+
+            if ($after !== '' && $this->isReferenceToken($tail) && $this->fitsLabel($next, $after)) {
+                return $tail;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether $value plausibly answers the label on $labelLine. */
+    private function fitsLabel(string $labelLine, string $value): bool
+    {
+        if (preg_match($this->re(self::PAY_DATE . '|' . self::DATE), $labelLine)) {
+            return (bool) preg_match($this->dateRegex(), $value);
+        }
+
+        if (preg_match($this->re(self::PAY_METHOD), $labelLine)) {
+            return $this->normalizePaymentMethod($value) !== null;
+        }
+
+        if (preg_match($this->re(self::PAY_AMOUNT), $labelLine)) {
+            return (bool) preg_match('/' . self::MONEY_LOOSE . '/u', $value);
+        }
+
+        // Unknown label: any short token answers it (e.g. a status code).
+        return trim($value) !== '';
+    }
+
+    /**
+     * The prominent amount on a payment screen, shown on its own line with no
+     * label at all (e.g. "MYR 85.00" under a "Transaction Summary" heading).
+     */
+    private function headlineAmount(array $lines, ?string $currency): ?Field
+    {
+        foreach ($lines as $line) {
+            $candidate = trim($line);
+
+            if ($candidate === '' || ! preg_match('/^-?\s*' . self::MONEY_STRICT . '$/u', $candidate)) {
+                continue;
+            }
+
+            $money = $this->lastAmount($candidate, $currency, false);
+            if ($money !== null) {
+                return new Field($money, self::CONF_LABELED * 0.9, $candidate);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The first timestamp on a payment screen when no date label was found —
+     * mobile slips often print the transaction time as a bare line.
+     */
+    private function headlineDate(array $lines, bool $dayFirst): ?Field
+    {
+        foreach ($lines as $line) {
+            $candidate = trim($line);
+
+            if ($candidate === '' || ! preg_match($this->dateRegex(), $candidate, $dm)) {
+                continue;
+            }
+
+            $normalized = FieldNormalizer::date($dm[0], $dayFirst);
+            if ($normalized === null) {
+                continue;
+            }
+
+            return new Field($this->withTime($normalized, $candidate), self::CONF_DATE * 0.9, $candidate);
+        }
+
+        return null;
+    }
+
+    /** Append a "H:i:s" component to a Y-m-d date when the line carries one. */
+    private function withTime(string $date, string $line): string
+    {
+        if (! preg_match('/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?\b/i', $line, $tm)) {
+            return $date;
+        }
+
+        $hour = (int) $tm[1];
+        if (($tm[4] ?? '') !== '') {
+            $hour = $hour % 12 + (strtoupper($tm[4]) === 'PM' ? 12 : 0);
+        }
+
+        return $date . sprintf(' %02d:%02d:%02d', $hour, (int) $tm[2], (int) ($tm[3] ?? 0));
+    }
+
+    /**
      * Resolve mobile/two-column OCR reading order. OCR frequently emits a run
      * of labels followed by a run of values, for example:
      * Merchant / Date & Time / Shop Name / 26-10-2023 12:45.
@@ -864,7 +1246,7 @@ final class HeuristicExtractor implements DocumentExtractor
     private function isPaymentLayoutLabel(string $line): bool
     {
         return (bool) preg_match(
-            $this->re(self::MERCHANT . '|' . self::PAY_DATE . '|' . self::PAY_REF . '|' . self::TXN_ID . '|' . self::PAY_METHOD),
+            $this->re(self::MERCHANT . '|' . self::PAY_DATE . '|' . self::PAY_REF . '|' . self::TXN_ID . '|' . self::PAY_METHOD . '|' . self::PAY_AMOUNT . '|' . self::LAYOUT_MISC),
             trim($line),
         );
     }
@@ -873,7 +1255,7 @@ final class HeuristicExtractor implements DocumentExtractor
     {
         return mb_strlen(trim($value)) >= 2
             && ! preg_match($this->dateRegex(), $value)
-            && ! preg_match('/^(?:paid|successful|success|done|failed|pending|no\.?|number)$/iu', trim($value))
+            && ! preg_match('/' . self::STATUS_WORD . '/iu', trim($value))
             && ! preg_match('/^' . self::MONEY_LOOSE . '$/u', trim($value))
             && ! $this->isPaymentLayoutLabel($value);
     }
