@@ -208,6 +208,8 @@ OCR_ENGINE=google                       # default engine: google | aws
 
 # ── Google Cloud Vision ───────────────────────────────────────────────
 GOOGLE_VISION_CREDENTIALS=/secure/service-account.json   # key file path
+# A relative path is resolved from the application root, so this also works:
+# GOOGLE_VISION_CREDENTIALS=storage/app/google-cloud-dev.json
 # GOOGLE_VISION_CREDENTIALS_JSON='{"type":"service_account",...}'  # or inline
 GOOGLE_VISION_PROJECT_ID=                # optional billing project override
 GOOGLE_VISION_MODE=document              # document (dense) | text (sparse)

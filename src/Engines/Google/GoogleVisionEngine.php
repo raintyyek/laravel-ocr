@@ -24,6 +24,7 @@ use Raintyyek\Ocr\Engines\AbstractOcrEngine;
 use Raintyyek\Ocr\Enums\BlockType;
 use Raintyyek\Ocr\Exceptions\OcrConfigurationException;
 use Raintyyek\Ocr\Exceptions\OcrProcessingException;
+use Raintyyek\Ocr\Support\CredentialPath;
 use Raintyyek\Ocr\Support\ImageSource;
 use Throwable;
 
@@ -197,7 +198,7 @@ final class GoogleVisionEngine extends AbstractOcrEngine
 
             $options['credentials'] = $decoded;
         } elseif (! empty($this->config['credentials_path'])) {
-            $options['credentials'] = $this->config['credentials_path'];
+            $options['credentials'] = $this->credentialsFile((string) $this->config['credentials_path']);
         }
 
         if (! empty($this->config['project_id'])) {
@@ -205,6 +206,27 @@ final class GoogleVisionEngine extends AbstractOcrEngine
         }
 
         return $options;
+    }
+
+    /**
+     * Resolve the service-account key path (relative paths are taken from the
+     * application root) and fail with an actionable message when it is missing,
+     * rather than the SDK's bare "Could not find keyfile".
+     */
+    private function credentialsFile(string $configured): string
+    {
+        $path = CredentialPath::resolve($configured);
+
+        if ($path === null || ! is_file($path)) {
+            throw OcrConfigurationException::missingCredentials('google', sprintf(
+                'service-account key file not found at "%s" (configured as "%s"). Give an absolute path, '
+                . 'or a path relative to the application root.',
+                $path ?? $configured,
+                $configured,
+            ));
+        }
+
+        return $path;
     }
 
     /**

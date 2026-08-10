@@ -18,6 +18,7 @@ use Raintyyek\Ocr\Documents\TaxLine;
 use Raintyyek\Ocr\Enums\DocumentType;
 use Raintyyek\Ocr\Exceptions\OcrConfigurationException;
 use Raintyyek\Ocr\Exceptions\OcrProcessingException;
+use Raintyyek\Ocr\Support\CredentialPath;
 use Raintyyek\Ocr\Support\FieldNormalizer;
 use Raintyyek\Ocr\Support\ImageSource;
 use Throwable;
@@ -319,7 +320,19 @@ final class GoogleDocumentAiExtractor implements DocumentExtractor
                 $options['credentials'] = $decoded;
             }
         } elseif (! empty($this->config['credentials_path'])) {
-            $options['credentials'] = $this->config['credentials_path'];
+            $configured = (string) $this->config['credentials_path'];
+            $resolved   = CredentialPath::resolve($configured);
+
+            if ($resolved === null || ! is_file($resolved)) {
+                throw OcrConfigurationException::missingCredentials('google_docai', sprintf(
+                    'service-account key file not found at "%s" (configured as "%s"). Give an absolute path, '
+                    . 'or a path relative to the application root.',
+                    $resolved ?? $configured,
+                    $configured,
+                ));
+            }
+
+            $options['credentials'] = $resolved;
         }
 
         // Document AI is regional; point the endpoint at the processor's location.

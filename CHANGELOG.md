@@ -10,6 +10,20 @@ See [VERSIONING.md](VERSIONING.md) for the release policy and roadmap.
 
 _Nothing yet._
 
+## [1.3.1] - 2026-07-16
+
+### Fixed
+
+- **Relative Google credential paths now resolve against the application root.**
+  Google's SDK resolves a relative keyfile against the process' working
+  directory — `public/` for web requests — so
+  `GOOGLE_VISION_CREDENTIALS=google-cloud-dev.json` with the key in the project
+  root failed with *"Could not find keyfile"*. Relative paths are now rebased on
+  `base_path()`; absolute, UNC and stream-wrapper (`gs://`, …) paths are
+  untouched. Applies to both the Vision engine and the Document AI extractor.
+- A missing key file now raises `OcrConfigurationException` naming both the
+  resolved and configured paths, instead of the SDK's bare error.
+
 ## [1.3.0] - 2026-07-16
 
 ### Added
