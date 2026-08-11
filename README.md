@@ -610,6 +610,8 @@ $doc->taxTotal->value->amount;      // "24.00"
 $doc->payment->method;              // "bank_transfer"
 $doc->payment->reference;           // "FT26071500123"  (the first reference)
 $doc->payment->references;          // ["802328", "20260807P321dxf…"] — slips often carry several
+$doc->payment->remark;              // "Deposit for booking 8891" — the payer's free-text note
+                                    // ("Remark", "Recipient Reference", "Catatan", "备注", …)
 
 foreach ($doc->lineItems as $item) {
     $item->description; $item->quantity; $item->unitPrice; $item->amount;

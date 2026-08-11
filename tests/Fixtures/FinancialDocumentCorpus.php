@@ -333,9 +333,54 @@ return [
             'amount_paid' => '55.00', 'total' => '55.00',
             'payment_reference' => '20260808D320QE167096203',
             'payment_method' => 'bank_transfer',
+            // "Recipient reference" is the payer's free-text note, not an id.
+            'payment_remark' => 'QR PAYMENT',
             // No date anywhere on the slip: the reference's leading 20260808 must
             // not be mistaken for one.
             'payment_date' => null,
+        ],
+    ],
+    [
+        'name' => 'English transfer slip with Remark label',
+        'locale' => 'en_MY',
+        'text' => "Transfer Successful\nRecipient Name: AB & DE Restaurant\nAmount: RM 250.00\nDate: 08/08/2026 09:15:00\nReference No: TRF-99001\nRemark: Deposit for booking 8891\nPayment Method: Online Banking",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'AB & DE Restaurant',
+            'amount_paid' => '250.00', 'payment_date' => '2026-08-08 09:15:00',
+            'payment_reference' => 'TRF-99001', 'payment_method' => 'bank_transfer',
+            'payment_remark' => 'Deposit for booking 8891',
+        ],
+    ],
+    [
+        'name' => 'Malay payment slip with Catatan remark',
+        'locale' => 'ms_MY',
+        'text' => "PEMBAYARAN BERJAYA\nPenerima: Kedai Runcit Maju\nAmaun Bayaran: RM 180.00\nTarikh Transaksi: 08/08/2026 14:30\nNo. Rujukan: MY-77112\nCatatan: Bayaran deposit tempahan\nKaedah Pembayaran: DuitNow",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'Kedai Runcit Maju', 'language' => 'ms',
+            'amount_paid' => '180.00', 'payment_date' => '2026-08-08 14:30:00',
+            'payment_reference' => 'MY-77112', 'payment_method' => 'bank_transfer',
+            'payment_remark' => 'Bayaran deposit tempahan',
+        ],
+    ],
+    [
+        'name' => 'Simplified Chinese payment slip with 备注 remark',
+        'locale' => 'zh_CN',
+        'text' => "支付成功\n商家：上海书城\n付款金额：¥128.00\n支付日期：2026年8月8日 11:20:30\n参考编号：CN20260808777\n备注：预订定金\n付款方式：支付宝",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'CNY', 'vendor' => '上海书城', 'language' => 'zh',
+            'amount_paid' => '128.00', 'payment_date' => '2026-08-08 11:20:30',
+            'payment_reference' => 'CN20260808777', 'payment_method' => 'e_wallet',
+            'payment_remark' => '预订定金',
+        ],
+    ],
+    [
+        'name' => 'mobile slip with remark on the line below its label',
+        'locale' => 'en_MY',
+        'text' => "Payment Successful\nMerchant\nAmount\nReference No.\nRemarks\nMegaMart Sdn Bhd\nRM 64.20\nMM-20260808-14\nMonthly supplies order\n08/08/2026 17:45:10\nDone",
+        'expected' => [
+            'type' => 'payment_slip', 'currency' => 'MYR', 'vendor' => 'MegaMart Sdn Bhd',
+            'amount_paid' => '64.20', 'payment_reference' => 'MM-20260808-14',
+            'payment_remark' => 'Monthly supplies order', 'paid' => true,
         ],
     ],
     [

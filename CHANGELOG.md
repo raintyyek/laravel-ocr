@@ -10,6 +10,43 @@ See [VERSIONING.md](VERSIONING.md) for the release policy and roadmap.
 
 _Nothing yet._
 
+## [1.5.0] - 2026-07-16
+
+### Added
+
+- **`PaymentInfo::$remark`** — the payer's free-text note on a payment slip.
+  Banks label it very differently, so a broad multilingual vocabulary is
+  recognised across **English / Malay / Chinese**: `Remark(s)`, `Note(s)`,
+  `Message`, `Narrative`, `Comment`, `Purpose`, `Description`,
+  `Recipient Reference`, `Reference Message`, `Payment Details`,
+  `Catatan`, `Nota`, `Keterangan`, `Rujukan Penerima`, `Butiran Bayaran`,
+  `Tujuan`, `备注/備註`, `附言`, `摘要`, `说明/說明`, `留言`, `用途`,
+  `收款人参考`, `付款详情`, and more.
+- The note is read whether it sits inline after the label, on the following
+  line, or across a mobile label/value block; a note OCR wrapped onto a second
+  line is rejoined (only when it was clearly cut mid-sentence).
+- Remark mapping added to the **AWS AnalyzeExpense** and **Google Document AI**
+  extractors too (from `REMARK`/`MEMO`/`NOTE`/… summary fields and
+  `remark`/`memo`/`note`/… entities respectively), so the field is consistent
+  across every extractor. Note the cloud invoice parsers rarely emit these by
+  default — the heuristic extractor remains the reliable source for slips.
+
+### Improved
+
+- **Label/value matching is now positional-first, type-second.** A label's own
+  position in the value run is used when its shape fits, falling back to the
+  first shape-matching value only when the runs are shuffled. This keeps several
+  same-typed labels apart (e.g. `Merchant` and `Remarks` in one block) while
+  still resolving out-of-order layouts.
+- A timestamp is no longer accepted where an amount is expected.
+- A note is never mistaken for the machine reference, and vice versa.
+
+### Testing
+
+- Corpus grown to **41 documents / 344 target fields**, still gated at **100%**.
+- New PHPUnit coverage for remark extraction: a data-provider over 11 label
+  variants (en/ms/zh), a no-note case, and a mobile label-block case.
+
 ## [1.3.1] - 2026-07-16
 
 ### Fixed

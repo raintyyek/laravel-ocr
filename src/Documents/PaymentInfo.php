@@ -35,6 +35,13 @@ final class PaymentInfo
          * @var list<string>
          */
         public readonly array $references = [],
+        /**
+         * Free-text note the payer attached to the transfer — labelled
+         * "Recipient Reference", "Remark", "Payment Details", "备注", "Catatan",
+         * … depending on the bank and language. Unlike {@see $reference} this is
+         * prose, not a machine identifier.
+         */
+        public readonly ?string $remark = null,
     ) {
     }
 
@@ -47,6 +54,7 @@ final class PaymentInfo
             'method'         => $this->method,
             'reference'      => $this->reference,
             'references'     => $this->references,
+            'remark'         => $this->remark,
             'transaction_id' => $this->transactionId,
             'terms'          => $this->terms,
             'card_last4'     => $this->cardLast4,

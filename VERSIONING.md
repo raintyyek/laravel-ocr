@@ -62,6 +62,8 @@ MINOR while on 0.x). Adding support for a newer Laravel is a MINOR/PATCH.
 | **1.1.0**  | Native PDF support in the engines (Google `batchAnnotateFiles`; AWS single-page PDF from S3). |
 | **1.2.0**  | `Ocr::extract()` persisted to `ocr_calls` (adds `operation`/`extractor`/`document_type`/`document` columns). |
 | **1.3.0**  | Payment-slip accuracy: type-aware label/value matching, multi-reference capture (`PaymentInfo::$references`), wrapped reference/merchant rejoining, unlabeled headline amount & timestamp. |
+| **1.3.1**  | Relative Google credential paths resolved from the application root. |
+| **1.5.0**  | Payment-slip **remark** extraction (`PaymentInfo::$remark`) across en/ms/zh and every extractor; positional-first label/value matching. |
 | **1.x**    | More extractors (Azure Document Intelligence), async multi-page/PDF, vendor templates, batch — all backwards-compatible MINORs. |
 | **2.0.0**  | Reserved for the next unavoidable breaking change (e.g. a required PHP/Laravel bump or a DTO redesign). |
 

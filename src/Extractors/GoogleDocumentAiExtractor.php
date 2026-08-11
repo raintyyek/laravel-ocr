@@ -234,7 +234,21 @@ final class GoogleDocumentAiExtractor implements DocumentExtractor
     {
         $terms = $this->value($scalars, 'payment_terms')['text'] ?? null;
 
-        return $terms === null ? null : new PaymentInfo(terms: $terms);
+        // Document AI has no standard remark entity, but processors that were
+        // uptrained with one emit it under a conventional name.
+        $remark = null;
+        foreach (['remark', 'remarks', 'memo', 'note', 'notes', 'description'] as $type) {
+            $remark = $this->value($scalars, $type)['text'] ?? null;
+            if ($remark !== null) {
+                break;
+            }
+        }
+
+        if ($terms === null && $remark === null) {
+            return null;
+        }
+
+        return new PaymentInfo(terms: $terms, remark: $remark);
     }
 
     /**

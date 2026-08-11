@@ -112,6 +112,63 @@ OCR);
         self::assertNotEmpty($document->lineItems);
     }
 
+    /**
+     * A payment slip's free-text note is labelled very differently per bank and
+     * language; all of these must land in PaymentInfo::$remark.
+     *
+     * @dataProvider remarkLabelProvider
+     */
+    public function test_payment_slip_remark_is_extracted(string $label, string $note, string $locale): void
+    {
+        $document = $this->parse(
+            "Payment Successful\nRecipient Name: AB & DE Restaurant\nAmount: RM 120.00\n"
+            . "Reference No: TRF-1001\n{$label}: {$note}\nPayment Method: Online Banking",
+            $locale,
+        );
+
+        self::assertSame(DocumentType::PaymentSlip, $document->type);
+        self::assertSame($note, $document->payment?->remark);
+        // The note must never be mistaken for the machine reference.
+        self::assertSame('TRF-1001', $document->payment?->reference);
+    }
+
+    /** @return iterable<string, array{0: string, 1: string, 2: string}> */
+    public static function remarkLabelProvider(): iterable
+    {
+        yield 'english remark'             => ['Remark', 'Deposit for booking 8891', 'en_MY'];
+        yield 'english remarks'            => ['Remarks', 'Table reservation', 'en_MY'];
+        yield 'english note'               => ['Note', 'Paid in full', 'en_MY'];
+        yield 'english recipient reference' => ['Recipient Reference', 'QR PAYMENT', 'en_MY'];
+        yield 'english payment details'    => ['Payment Details', 'Catering service', 'en_MY'];
+        yield 'malay catatan'              => ['Catatan', 'Bayaran deposit tempahan', 'ms_MY'];
+        yield 'malay nota'                 => ['Nota', 'Bayaran penuh', 'ms_MY'];
+        yield 'malay rujukan penerima'     => ['Rujukan Penerima', 'Tempahan meja', 'ms_MY'];
+        yield 'chinese simplified beizhu'  => ['备注', '预订定金', 'zh_CN'];
+        yield 'chinese traditional beizhu' => ['備註', '訂座按金', 'zh_TW'];
+        yield 'chinese fuyan'              => ['附言', '餐费', 'zh_CN'];
+    }
+
+    public function test_payment_slip_without_a_note_has_no_remark(): void
+    {
+        $document = $this->parse(
+            "Payment Successful\nRecipient Name: AB & DE Restaurant\nAmount: RM 90.00\nReference No: TRF-2002",
+        );
+
+        self::assertNull($document->payment?->remark);
+    }
+
+    public function test_remark_on_the_line_below_its_label_is_extracted(): void
+    {
+        $document = $this->parse(
+            "Payment Successful\nMerchant\nAmount\nReference No.\nRemarks\n"
+            . "MegaMart Sdn Bhd\nRM 64.20\nMM-20260808-14\nMonthly supplies order\nDone",
+        );
+
+        self::assertSame('MegaMart Sdn Bhd', $document->vendor?->name);
+        self::assertSame('MM-20260808-14', $document->payment?->reference);
+        self::assertSame('Monthly supplies order', $document->payment?->remark);
+    }
+
     public function test_receipt_and_bill_document_types_and_totals(): void
     {
         $receipt = $this->parse("Corner Cafe\nOfficial Receipt\nReceipt No: R-1008\nDate: 16/07/2026\nTotal RM 18.50\nCash\nPaid");
@@ -152,6 +209,7 @@ OCR);
             'balance_due' => $doc->balanceDue?->value->amount,
             'payment_reference' => $doc->payment?->reference,
             'payment_references' => implode('|', $doc->payment?->references ?? []),
+            'payment_remark' => $doc->payment?->remark,
             'payment_method' => $doc->payment?->method,
             'paid' => $doc->payment?->paid,
             'line_items_min' => count($doc->lineItems),

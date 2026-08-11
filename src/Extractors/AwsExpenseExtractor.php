@@ -196,7 +196,21 @@ final class AwsExpenseExtractor implements DocumentExtractor
     {
         $terms = $this->value($summary, 'PAYMENT_TERMS')['text'] ?? null;
 
-        return $terms === null ? null : new PaymentInfo(terms: $terms);
+        // AnalyzeExpense has no dedicated remark field, but a memo/note is
+        // sometimes returned under one of these summary types.
+        $remark = null;
+        foreach (['REMARK', 'REMARKS', 'MEMO', 'NOTE', 'NOTES', 'DESCRIPTION'] as $type) {
+            $remark = $this->value($summary, $type)['text'] ?? null;
+            if ($remark !== null) {
+                break;
+            }
+        }
+
+        if ($terms === null && $remark === null) {
+            return null;
+        }
+
+        return new PaymentInfo(terms: $terms, remark: $remark);
     }
 
     /**

@@ -73,6 +73,16 @@ final class HeuristicExtractor implements DocumentExtractor
 
     // Confidence bands per strategy.
     /**
+     * Free-text note the payer attached to the transfer. Banks label this very
+     * differently — "Recipient Reference" on Malaysian transfers, "Remark" on
+     * others — so the vocabulary is deliberately broad across en / ms / zh.
+     */
+    private const REMARK = '\bremarks?\b|\bnotes?\b|\bmessage\b|\bnarrative\b|\bnarration\b|\bcomments?\b|\bpurpose\b|\bdescription\b'
+        . '|\brecipient\s*ref(?:erence)?\b|\breference\s*message\b|\bpayment\s*details?\b|\bpayment\s*description\b|\btransfer\s*(?:note|message|purpose)\b'
+        . '|\bcatatan\b|\bnota\b|\bketerangan\b|\brujukan\s*penerima\b|\bbutiran\s*(?:bayaran|pembayaran)\b|\btujuan\b|\bmesej\b'
+        . '|备注|備註|附言|摘要|说明|說明|留言|用途|收款人参考|收款人參考|付款详情|付款詳情|转账附言|轉賬附言';
+
+    /**
      * Other labels that appear inside a payment screen's label block. They carry
      * no field we extract, but recognising them keeps label/value runs aligned.
      */
@@ -531,9 +541,10 @@ final class HeuristicExtractor implements DocumentExtractor
         if ($transactionId !== null && ! $this->isReferenceToken($transactionId)) {
             $transactionId = null;
         }
+        $remark        = $this->extractRemark($lines);
         $paid          = preg_match('/\bpaid\b|\bsuccessful\b|payment\s*(?:received|successful|success|completed)|settled|(?:pembayaran|transaksi)\s*(?:berjaya|berhasil|selesai)|telah\s*dibayar|付款成功|支付成功|交易成功|轉賬成功|转账成功|已付|已收|付讫|付訖/iu', $text) ? true : null;
 
-        if ($method === null && $reference === null && $transactionId === null && $paid === null) {
+        if ($method === null && $reference === null && $transactionId === null && $paid === null && $remark === null) {
             return null;
         }
 
@@ -543,6 +554,7 @@ final class HeuristicExtractor implements DocumentExtractor
             transactionId: $transactionId,
             paid: $paid,
             references: $references,
+            remark: $remark,
         );
     }
 
@@ -949,6 +961,18 @@ final class HeuristicExtractor implements DocumentExtractor
         // wander into an unrelated section of the slip).
         $limit = min(count($lines), $end + ($end - $start) + 3);
 
+        // Prefer the value at this label's own position in the run: it is the
+        // right answer whenever the two runs line up, and it is what keeps
+        // several same-typed labels (e.g. "Merchant" and "Remarks") apart.
+        $positional = trim($lines[$end + ($labelIndex - $start)] ?? '');
+        if ($positional !== ''
+            && ! $this->isPaymentLayoutLabel($positional)
+            && $this->valueMatchesType($positional, $type)) {
+            return $positional;
+        }
+
+        // Otherwise the runs are shuffled — fall back to the first value in the
+        // run whose shape fits this label.
         for ($j = $end; $j < $limit; $j++) {
             $candidate = trim($lines[$j]);
 
@@ -975,13 +999,21 @@ final class HeuristicExtractor implements DocumentExtractor
         $value = trim($value);
 
         return match ($type) {
-            'money' => (bool) preg_match('/' . self::MONEY_LOOSE . '/u', $value) && preg_match('/\d/', $value),
+            // A timestamp also contains digit runs, so exclude dates explicitly.
+            'money' => (bool) preg_match('/' . self::MONEY_LOOSE . '/u', $value)
+                && preg_match('/\d/', $value)
+                && ! preg_match($this->dateRegex(), $value),
             'date'  => (bool) preg_match($this->dateRegex(), $value),
             'id'    => $this->isReferenceToken($value),
             'name'  => $this->isPlausibleName($value)
                 && ! preg_match('/' . self::LABEL_SUFFIX . '/iu', $value)
                 && ! $this->isReferenceToken($value)
                 && ! preg_match('/' . self::MONEY_STRICT . '/u', $value),
+            // Free text: unlike a name this may carry digits (e.g. "INV-8891 payment"),
+            // but never a bare amount, date, label or status word.
+            'text'  => $this->isPlausibleName($value)
+                && ! preg_match('/' . self::LABEL_SUFFIX . '/iu', $value)
+                && ! preg_match('/^' . self::MONEY_STRICT . '$/u', $value),
             default => true,
         };
     }
@@ -1003,6 +1035,77 @@ final class HeuristicExtractor implements DocumentExtractor
             && preg_match('/^[\p{L}\p{N}][\p{L}\p{N}\-_\/]*$/u', $value)
             && ! preg_match($this->dateRegex(), $value)
             && ! preg_match('/^' . self::MONEY_STRICT . '$/u', $value);
+    }
+
+    /**
+     * The free-text note attached to the payment ("Recipient Reference",
+     * "Remark", "备注", "Catatan", …).
+     *
+     * The value may sit inline after the label, on the following line, or across
+     * the label/value split of a mobile layout. A note that OCR wrapped onto a
+     * second line is rejoined.
+     */
+    private function extractRemark(array $lines): ?string
+    {
+        $pattern = $this->re(self::REMARK);
+
+        foreach ($lines as $i => $line) {
+            if (! preg_match($pattern, $line, $m, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+
+            $inline = ltrim(trim(substr($line, $m[0][1] + strlen($m[0][0]))), " \t:#-.）)");
+            $value  = $this->valueMatchesType($inline, 'text')
+                ? $inline
+                : $this->layoutValueTyped($lines, $i, 'text');
+
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            return $this->joinWrappedRemark($lines, $value);
+        }
+
+        return null;
+    }
+
+    /**
+     * Rejoin a note OCR split across two lines. Only a continuation that is
+     * plainly part of the same sentence is absorbed — never a label, amount,
+     * date or the value of the next field.
+     */
+    private function joinWrappedRemark(array $lines, string $value): string
+    {
+        $index = null;
+        foreach ($lines as $j => $line) {
+            if (trim($line) === $value) {
+                $index = $j;
+                break;
+            }
+        }
+
+        if ($index === null) {
+            return $value;
+        }
+
+        $next = trim($lines[$index + 1] ?? '');
+
+        if ($next === ''
+            || $this->isPaymentLayoutLabel($next)
+            || preg_match('/' . self::STATUS_WORD . '/iu', $next)
+            || preg_match($this->dateRegex(), $next)
+            || preg_match('/^' . self::MONEY_STRICT . '$/u', $next)
+            || $this->isReferenceToken($next)
+            || mb_strlen($next) > 40) {
+            return $value;
+        }
+
+        // Only continue a note that was clearly cut mid-sentence.
+        if (! preg_match('/[,\-&\/]$/u', $value) && ! preg_match('/^[a-z\p{Han}]/u', $next)) {
+            return $value;
+        }
+
+        return rtrim($value) . ' ' . $next;
     }
 
     /**
@@ -1246,7 +1349,7 @@ final class HeuristicExtractor implements DocumentExtractor
     private function isPaymentLayoutLabel(string $line): bool
     {
         return (bool) preg_match(
-            $this->re(self::MERCHANT . '|' . self::PAY_DATE . '|' . self::PAY_REF . '|' . self::TXN_ID . '|' . self::PAY_METHOD . '|' . self::PAY_AMOUNT . '|' . self::LAYOUT_MISC),
+            $this->re(self::MERCHANT . '|' . self::PAY_DATE . '|' . self::PAY_REF . '|' . self::TXN_ID . '|' . self::PAY_METHOD . '|' . self::PAY_AMOUNT . '|' . self::REMARK . '|' . self::LAYOUT_MISC),
             trim($line),
         );
     }
