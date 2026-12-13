@@ -12,6 +12,7 @@ use Raintyyek\Ocr\Documents\LineItem;
 use Raintyyek\Ocr\Documents\Party;
 use Raintyyek\Ocr\Documents\PaymentInfo;
 use Raintyyek\Ocr\Documents\TaxLine;
+use Raintyyek\Ocr\Engines\Aws\TextractDocuments;
 use Raintyyek\Ocr\Enums\DocumentType;
 use Raintyyek\Ocr\Exceptions\OcrConfigurationException;
 use Raintyyek\Ocr\Exceptions\OcrProcessingException;
@@ -29,6 +30,11 @@ use Throwable;
  * The response — including per-field confidence — is mapped onto the shared
  * {@see ExtractedDocument}. Enabled via `ocr.extraction.aws.analyze_expense`;
  * when disabled, the free heuristic extractor is used instead.
+ *
+ * PDF / TIFF are read from S3 (copied to the staging S3 disk when they are not
+ * there); multi-page documents use the asynchronous `StartExpenseAnalysis` /
+ * `GetExpenseAnalysis` job, and the pages' expense documents are merged — see
+ * {@see TextractDocuments} and {@see mergeExpenseDocuments()}.
  *
  * The mapping ({@see mapExpenseDocument()}) is pure and unit-tested against a
  * captured response; only {@see extract()} touches the SDK/network.
@@ -57,18 +63,76 @@ final class AwsExpenseExtractor implements DocumentExtractor
     public function extract(ImageSource $image, array $options = []): ExtractedDocument
     {
         try {
-            $result = $this->client()->analyzeExpense([
-                'Document' => $this->buildDocument($image, $options),
-            ]);
+            $client = $this->client();
+            $run = (new TextractDocuments($this->config))->run(
+                $image,
+                $options,
+                static fn (array $document) => $client->analyzeExpense(['Document' => $document])->toArray(),
+                static fn (array $s3) => (string) $client->startExpenseAnalysis(['DocumentLocation' => ['S3Object' => $s3]])->get('JobId'),
+                static fn (string $jobId, ?string $next) => $client->getExpenseAnalysis(array_filter([
+                    'JobId' => $jobId,
+                    'MaxResults' => 20,
+                    'NextToken' => $next,
+                ], static fn ($v) => $v !== null))->toArray(),
+            );
 
-            $documents = $result->get('ExpenseDocuments') ?? [];
+            $documents = [];
+            foreach ($run['results'] as $result) {
+                foreach ($result['ExpenseDocuments'] ?? [] as $document) {
+                    $documents[] = $document;
+                }
+            }
 
-            return $this->mapExpenseDocument($documents[0] ?? [], $options);
+            $document = $this->mapExpenseDocument(self::mergeExpenseDocuments($documents), $options);
+            $pages = (int) ($run['results'][0]['DocumentMetadata']['Pages'] ?? 1);
+
+            return $document->withMeta(['pages' => $pages, 'textract_mode' => $run['mode']]);
         } catch (OcrConfigurationException $e) {
+            throw $e;
+        } catch (OcrProcessingException $e) {
             throw $e;
         } catch (Throwable $e) {
             throw OcrProcessingException::from($this->name(), $e);
         }
+    }
+
+    /**
+     * One document from the ExpenseDocuments of several pages: the first page's
+     * summary fields win, later pages add the fields it lacks (a total printed
+     * on the last page), and the line items of every page are kept, in order.
+     *
+     * @param  list<array<string, mixed>> $documents
+     * @return array<string, mixed>
+     */
+    public static function mergeExpenseDocuments(array $documents): array
+    {
+        if (count($documents) <= 1) {
+            return $documents[0] ?? [];
+        }
+
+        $merged = $documents[0];
+        $types  = [];
+        foreach ($merged['SummaryFields'] ?? [] as $field) {
+            $types[strtoupper((string) ($field['Type']['Text'] ?? ''))] = true;
+        }
+
+        foreach (array_slice($documents, 1) as $document) {
+            $added = [];
+            foreach ($document['SummaryFields'] ?? [] as $field) {
+                $type = strtoupper((string) ($field['Type']['Text'] ?? ''));
+                if ($type !== '' && ! isset($types[$type])) {
+                    $added[] = $field;
+                }
+            }
+            foreach ($added as $field) {
+                $types[strtoupper((string) $field['Type']['Text'])] = true;
+            }
+            // The mapper keeps the last field of a type, so additions go first
+            $merged['SummaryFields']  = array_merge($added, $merged['SummaryFields'] ?? []);
+            $merged['LineItemGroups'] = array_merge($merged['LineItemGroups'] ?? [], $document['LineItemGroups'] ?? []);
+        }
+
+        return $merged;
     }
 
     /**
@@ -311,48 +375,8 @@ final class AwsExpenseExtractor implements DocumentExtractor
     // AWS plumbing
     // ---------------------------------------------------------------------
 
-    /**
-     * @param  array<string, mixed> $options
-     * @return array<string, mixed>
-     */
-    private function buildDocument(ImageSource $image, array $options): array
-    {
-        $s3 = $image->s3();
-
-        if ($s3 !== null) {
-            return ['S3Object' => array_filter([
-                'Bucket'  => $s3['bucket'],
-                'Name'    => $s3['key'],
-                'Version' => $s3['version'],
-            ], static fn ($v) => $v !== null)];
-        }
-
-        return ['Bytes' => $image->bytes()];
-    }
-
     private function client(): TextractClient
     {
-        if ($this->client !== null) {
-            return $this->client;
-        }
-
-        if (! class_exists(TextractClient::class)) {
-            throw OcrConfigurationException::missingSdk('aws_expense', 'aws/aws-sdk-php');
-        }
-
-        $args = [
-            'version' => $this->config['version'] ?? 'latest',
-            'region'  => $this->config['region'] ?? 'us-east-1',
-        ];
-
-        if (! empty($this->config['key']) && ! empty($this->config['secret'])) {
-            $args['credentials'] = array_filter([
-                'key'    => $this->config['key'],
-                'secret' => $this->config['secret'],
-                'token'  => $this->config['token'] ?? null,
-            ], static fn ($v) => $v !== null);
-        }
-
-        return $this->client = new TextractClient($args);
+        return $this->client ??= TextractDocuments::client($this->config, $this->name());
     }
 }

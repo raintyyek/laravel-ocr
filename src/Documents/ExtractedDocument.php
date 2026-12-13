@@ -61,6 +61,19 @@ final class ExtractedDocument
     }
 
     /**
+     * A copy with more provenance metadata (e.g. pages read).
+     *
+     * @param array<string, mixed> $meta
+     */
+    public function withMeta(array $meta): self
+    {
+        $args = get_object_vars($this);
+        $args['meta'] = array_merge($this->meta, $meta);
+
+        return new self(...$args);
+    }
+
+    /**
      * Whether the arithmetic reconciles: subtotal + tax − discount + shipping ≈
      * total, within a small tolerance. Returns null when there isn't enough data
      * to judge (rather than a misleading false).

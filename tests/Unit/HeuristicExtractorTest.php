@@ -35,7 +35,7 @@ final class HeuristicExtractorTest extends TestCase
             }
         }
 
-        $accuracy = $passed / $total;
+        $accuracy = (float) ($passed / $total);
         self::assertSame(
             1.0,
             $accuracy,
@@ -85,7 +85,7 @@ final class HeuristicExtractorTest extends TestCase
         ];
 
         $correct = count(array_filter(array_map(static fn ($a, $e) => $a === $e, $actual, $expected)));
-        self::assertSame(1.0, $correct / count($expected));
+        self::assertSame(1.0, (float) ($correct / count($expected)));
     }
 
     public function test_invoice_fields_and_line_items_remain_supported(): void
@@ -212,6 +212,9 @@ OCR);
             'payment_remark' => $doc->payment?->remark,
             'payment_method' => $doc->payment?->method,
             'paid' => $doc->payment?->paid,
+            'po_number' => $doc->poNumber?->value,
+            'discount_total' => $doc->discountTotal?->value->amount,
+            'shipping' => $doc->shipping?->value->amount,
             'line_items_min' => count($doc->lineItems),
             default => throw new \InvalidArgumentException("Unknown expected field: {$key}"),
         };

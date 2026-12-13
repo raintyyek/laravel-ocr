@@ -17,20 +17,21 @@ use Raintyyek\Ocr\Support\ImageSource;
 use Throwable;
 
 /**
- * OCR engine backed by AWS Textract's synchronous `DetectDocumentText` API.
+ * OCR engine backed by AWS Textract's `DetectDocumentText` API.
  *
- * Images are sent inline as bytes by default, which suits the common "one
- * image, immediate result" use case. Callers who keep documents in S3 can pass
- * `['s3' => ['bucket' => ..., 'name' => ...]]` in the options to skip the
- * upload and let Textract read straight from the bucket.
+ * Images are sent inline as bytes, or read in place when the source is an S3
+ * object (or an `['s3' => ['bucket' => ..., 'name' => ...]]` option is given).
  *
- * **PDF:** Textract's synchronous API accepts single-page PDF only from an S3
- * object (not from inline bytes). So a PDF works when the source is S3; a PDF
- * passed as inline bytes raises a clear error pointing at S3 or the Google
- * engine (which reads PDF bytes directly). Multi-page PDFs require Textract's
- * asynchronous operations, which this synchronous engine does not use.
+ * **PDF / TIFF:** Textract's synchronous API reads them from S3 only, one page
+ * only. A one-page document in S3 is read synchronously; a document with more
+ * pages (up to 3,000) is read with the asynchronous
+ * `StartDocumentTextDetection` / `GetDocumentTextDetection` job, polled until
+ * done. A PDF that is not in S3 (bytes, a local path, a URL) is copied to the
+ * staging S3 disk (`ocr.engines.aws.staging.disk`) for the read and deleted
+ * afterwards. See {@see TextractDocuments}.
  *
  * @see https://docs.aws.amazon.com/textract/latest/dg/API_DetectDocumentText.html
+ * @see https://docs.aws.amazon.com/textract/latest/dg/API_StartDocumentTextDetection.html
  */
 final class AwsTextractEngine extends AbstractOcrEngine
 {
@@ -46,25 +47,38 @@ final class AwsTextractEngine extends AbstractOcrEngine
         $options = $this->resolveOptions($options);
 
         try {
-            $result = $this->client()->detectDocumentText([
-                'Document' => $this->buildDocument($image, $options),
-            ]);
+            $client = $this->client();
+            $run = (new TextractDocuments($this->config))->run(
+                $image,
+                $options,
+                static fn (array $document) => $client->detectDocumentText(['Document' => $document])->toArray(),
+                static fn (array $s3) => (string) $client->startDocumentTextDetection(['DocumentLocation' => ['S3Object' => $s3]])->get('JobId'),
+                static fn (string $jobId, ?string $next) => $client->getDocumentTextDetection(array_filter([
+                    'JobId' => $jobId,
+                    'MaxResults' => 1000,
+                    'NextToken' => $next,
+                ], static fn ($v) => $v !== null))->toArray(),
+            );
 
-            /** @var list<array<string, mixed>> $rawBlocks */
-            $rawBlocks = $result->get('Blocks') ?? [];
-
+            $rawBlocks = [];
+            foreach ($run['results'] as $result) {
+                foreach ($result['Blocks'] ?? [] as $block) {
+                    $rawBlocks[] = $block;
+                }
+            }
             $blocks = $this->extractBlocks($rawBlocks);
 
             return new OcrResult(
                 engine: $this->name(),
                 text: $this->joinLines($blocks),
                 blocks: $this->applyConfidenceFilter($blocks, $options),
-                raw: $result->toArray(),
+                raw: count($run['results']) === 1 ? $run['results'][0] : ['Results' => $run['results']],
                 meta: [
-                    'pages' => $result->search('DocumentMetadata.Pages') ?? 1,
+                    'pages' => (int) ($run['results'][0]['DocumentMetadata']['Pages'] ?? 1),
+                    'textract_mode' => $run['mode'],
                 ],
             );
-        } catch (OcrProcessingException $e) {
+        } catch (OcrProcessingException|OcrConfigurationException $e) {
             throw $e;
         } catch (Throwable $e) {
             throw OcrProcessingException::from($this->name(), $e);
@@ -77,65 +91,7 @@ final class AwsTextractEngine extends AbstractOcrEngine
      */
     private function client(): TextractClient
     {
-        if ($this->client !== null) {
-            return $this->client;
-        }
-
-        if (! class_exists(TextractClient::class)) {
-            throw OcrConfigurationException::missingSdk('aws', 'aws/aws-sdk-php');
-        }
-
-        $args = [
-            'version' => $this->config['version'] ?? 'latest',
-            'region'  => $this->config['region'] ?? 'us-east-1',
-        ];
-
-        // Only pass explicit credentials when configured; otherwise defer to the
-        // SDK's default provider chain (env vars, shared ini file, IAM roles).
-        if (! empty($this->config['key']) && ! empty($this->config['secret'])) {
-            $args['credentials'] = array_filter([
-                'key'    => $this->config['key'],
-                'secret' => $this->config['secret'],
-                'token'  => $this->config['token'] ?? null,
-            ], static fn ($v) => $v !== null);
-        }
-
-        return $this->client = new TextractClient($args);
-    }
-
-    /**
-     * Build the Textract `Document` payload — either an S3 object reference or
-     * inline bytes, depending on the caller's options and engine config.
-     *
-     * @param  array<string, mixed> $options
-     * @return array<string, mixed>
-     */
-    private function buildDocument(ImageSource $image, array $options): array
-    {
-        if (! empty($options['s3']['bucket']) && ! empty($options['s3']['name'])) {
-            // Textract reads single-page PDF (and images) straight from S3.
-            return [
-                'S3Object' => array_filter([
-                    'Bucket'  => $options['s3']['bucket'],
-                    'Name'    => $options['s3']['name'],
-                    'Version' => $options['s3']['version'] ?? null,
-                ], static fn ($v) => $v !== null),
-            ];
-        }
-
-        $bytes = $image->bytes();
-
-        // Textract's synchronous API rejects PDF supplied as inline bytes; PDF is
-        // only accepted from S3. Fail with an actionable message rather than a
-        // cryptic UnsupportedDocumentException.
-        if (str_starts_with($bytes, '%PDF')) {
-            throw new OcrProcessingException(
-                'AWS Textract cannot OCR a PDF from inline bytes — its synchronous API accepts PDF only from an S3 '
-                . 'object (single page). Provide the PDF via an S3 source, or use the Google engine, which reads PDF bytes directly.'
-            );
-        }
-
-        return ['Bytes' => $bytes];
+        return $this->client ??= TextractDocuments::client($this->config, $this->name());
     }
 
     /**

@@ -51,14 +51,25 @@ final class HeuristicExtractor implements DocumentExtractor
     private const UNITS = 'pcs|pc|unit|units|nos|set|sets|box|boxes|btl|bottle|pkt|pack|packs|roll|dozen|doz|pair|pairs|kg|g|gram|grams|ltr|liter|litre|ml|pax|biji|keping|kotak|helai|batang|个|個|件|张|張|包|盒|瓶|台|支|条|條|双|雙';
 
     // --- Label patterns (raw en|ms|zh, compiled via re()) --------------------
-    private const INVOICE_NO = '\b(?:tax\s+)?invoice\s*(?:no\.?|number|#|id)\b|\breceipt\s*(?:no\.?|number|#)\b|\b(?:no\.?|nombor)\s*(?:invois|inbois|resit)\b|\b(?:invois|resit)\s*(?:no\.?|#)\b|发票号码|發票號碼|发票号|發票號|收据号码|收據號碼|单号|單號';
+    private const INVOICE_NO = '\b(?:tax\s+|e-?\s*)?invoice\s*(?:(?:no\.?|number|id|code)\b|#)|\breceipt\s*(?:(?:no\.?|number)\b|#)|\b(?:credit|debit)\s*note\s*(?:(?:no\.?|number)\b|#)|\bbill\s*(?:(?:no\.?|number)\b|#)|\bstatement\s*(?:no\.?|number)\b|\b(?:no\.?|nombor)\s*(?:invois|inbois|resit|bil|nota\s*(?:kredit|debit))\b|\b(?:invois|resit)\s*(?:no\.?\b|#)|发票号码|發票號碼|发票号|發票號|收据号码|收據號碼|单号|單號|贷记单号|貸記單號';
+    // A reference to another document's number (a credit note's original invoice)
+    private const OTHER_DOC_NO = '\b(?:original|orig\.?|reference|ref\.?|related|against|asal)\s*(?:tax\s*)?invoice|\binvoice\s*ref|原发票|原發票';
     private const PO_NO      = '\b(?:p\.?\s*o\.?|purchase\s*order)\s*(?:no\.?|number|#)?\b|\b(?:no\.?\s*)?pesanan\s*belian\b|\bno\.?\s*po\b|采购订单号?|採購訂單號?|订单号码|訂單號碼|订单号|訂單號';
     private const DATE       = '\bdate\b|\btarikh\b|日期';
-    private const DUE_DATE   = '\bdue\s*date\b|\bdate\s*due\b|\bpayment\s*due\b|\btarikh\s*(?:tempoh|akhir\s*bayaran|matang)\b|\btempoh\s*bayaran\b|到期日|付款到期日|截止日期';
+    private const ISSUE_DATE = '\b(?:invoice|bill|billing|issue|statement|receipt|document|tax\s*invoice)\s*date\b|\bdate\s*(?:of\s*)?(?:issue|invoice)\b|\bdated\b|\btarikh\s*(?:invois|bil|penyata|resit|dikeluarkan)\b|开票日期|開票日期|发票日期|發票日期|账单日期|賬單日期';
+    private const DUE_DATE   = '\bdue\s*date\b|\bdate\s*due\b|\bpayment\s*due\b|\btarikh\s*(?:tempoh|akhir\s*bayaran|matang)\b|\btempoh\s*bayaran\b|\b(?:sila\s*)?bayar\s*sebelum\b|\bpay(?:ment)?\s*(?:by|before)\b|\bdue\s*(?:by|on)\b|到期日|付款到期日|截止日期|最后付款日|最後付款日|缴费截止|繳費截止';
     private const PAY_DATE   = '\bpayment\s*date\b|\bpaid\s*on\b|\bdate\s*paid\b|\btransaction\s*date\b|\bdate\s*(?:&|\/|and)\s*time\b|日期\s*[\/|｜]\s*时间|日期\s*[\/|｜]\s*時間|日期时间|日期時間|\btransaction\s*(?:date\s*(?:&|\/|and)\s*)?time\b|\btarikh\s*(?:&\s*masa|dan\s*masa|bayaran|pembayaran|transaksi)\b|\bwaktu\s*(?:bayaran|pembayaran|transaksi)\b|\bdibayar\s*pada\b|付款日期|支付日期|交易日期|付款时间|付款時間|支付时间|支付時間|交易时间|交易時間';
-    private const SUBTOTAL   = '\bsub[\s-]*total\b|\bjumlah\s*kecil\b|\bsub\s*jumlah\b|\bsubjumlah\b|小计|小計';
+    private const SUBTOTAL   = '\bsub[\s-]*total\b|\bjumlah\s*kecil\b|\bsub\s*jumlah\b|\bsubjumlah\b|\bnet\s*(?:amount|total)\b|\btotal\s*(?:excl(?:uding|usive|\.)?|before|without)\s*(?:of\s*)?(?:tax|sst|gst|vat)\b|\bamount\s*(?:before|excl(?:uding|\.)?)\s*(?:tax|sst|gst|vat)\b|\bjumlah\s*(?:sebelum|tidak\s*termasuk)\s*cukai\b|小计|小計|不含税金额|不含稅金額';
     private const TOTAL      = '\bgrand\s*total\b|\btotal\s*amount\s*payable\b|\btotal\s*payable\b|\btotal\s*amount\b|\btotal\b|\bamount\s*payable\b|\bjumlah\s*(?:besar|keseluruhan|perlu\s*dibayar)\b|\bjumlah\b|总计|總計|合计|合計|总金额|總金額|总额|總額|应付金额|應付金額|总共|總共';
     private const TAX        = '\b(?:gst|sst|vat)\b|\btax\b(?!\s*invoice)|\bcukai(?:\s*(?:jualan|perkhidmatan))?\b|消费税|消費稅|销售税|銷售稅|服务税|服務稅|营业税|營業稅|税额|稅額|税费|稅費';
+    // A tax registration number ("SST ID: W10-…", "Supplier TIN") is not a tax amount
+    private const TAX_ID     = '\b(?:sst|gst|vat|tax|cukai)\s*(?:reg(?:istration|\.)?\s*)?(?:id|no\.?|number|#|reg(?:istration)?)(?:\b|(?=\s|:|$))|\btin\b|\bbrn\b|税号|稅號|纳税人识别号|納稅人識別號';
+    // A total stated with or without tax ("Total Including Tax") is not a tax amount
+    private const TAX_INCL   = '\b(?:excl|incl)(?:uding|usive|\.)?\s*(?:of\s*)?(?:tax|sst|gst|vat)\b|\b(?:before|after|tidak\s*termasuk|termasuk|sebelum|selepas|with|without)\s*(?:tax|sst|gst|vat|cukai)\b|含税|含稅|不含税|不含稅|价税合计|價稅合計';
+    // A balance carried from the previous bill is not what is due now
+    private const PREV_BALANCE = '\b(?:previous|opening|last)\s*(?:bill\s*)?balance\b|\bbalance\s*(?:b\/?f|brought\s*forward)\b|\bbaki\s*(?:terdahulu|sebelum|lalu)\b|\btunggakan\b|上期|期初';
+    // "Total Items: 3", "Total Savings", "Total Tax": a total, but not the document total
+    private const TOTAL_OTHER = '\btotal\s*(?:no\.?\s*of\s*)?(?:items?|qty|quantity|pcs|units?|weight|savings?|saved|discounts?|points?|tax(?:es)?)\b|\bjumlah\s*(?:item|barang|kuantiti|unit|diskaun|cukai)\b|总数量|總數量|总件数|總件數';
     private const DISCOUNT   = '\bdiscount\b|\bdiskaun\b|折扣|优惠|優惠|折让|折讓';
     private const SHIPPING   = '\b(?:shipping|delivery|freight|postage)\b|\b(?:kos\s*)?penghantaran\b|运费|運費|邮费|郵費|配送费|配送費|快递费|快遞費';
     private const AMOUNT_PAID = '\b(?:amount\s*paid|paid\s*amount|payment\s*received)\b|\b(?:(?:jumlah|amaun)\s*dibayar|telah\s*dibayar)\b|已付款|已付|实付|實付|付款金额|付款金額|已收|实收|實收';
@@ -138,7 +149,7 @@ final class HeuristicExtractor implements DocumentExtractor
         $taxes        = $this->extractTaxes($lines, $currency);
         $amountPaid   = $this->moneyField($lines, $this->re(self::AMOUNT_PAID), $currency)
             ?? $this->paymentAmountField($lines, $currency, $type);
-        $total        = $this->moneyField($lines, $this->re(self::TOTAL), $currency, $this->re(self::SUBTOTAL), lastMatch: true);
+        $total        = $this->moneyField($lines, $this->re(self::TOTAL), $currency, $this->re(self::SUBTOTAL . '|' . self::TOTAL_OTHER), lastMatch: true);
 
         // Payment screens often print the amount, and sometimes the timestamp,
         // as bare lines with no label at all.
@@ -152,14 +163,24 @@ final class HeuristicExtractor implements DocumentExtractor
             $total = $amountPaid;
         }
 
+        $balanceDue = $this->moneyField($lines, $this->re(self::BALANCE_DUE), $currency, $this->re(self::PREV_BALANCE));
+
+        // An invoice or bill that states only what is due ("Amount due $10.00"):
+        // nothing has been paid, so that is its total
+        if ($total === null && $balanceDue !== null && $amountPaid === null
+            && in_array($type, [DocumentType::Invoice, DocumentType::Bill], true)) {
+            $total = $balanceDue;
+        }
+
         return new ExtractedDocument(
             type: $type,
             currency: $currency,
             vendor: $this->extractVendor($lines),
-            invoiceNumber: $this->labeledField($lines, $this->re(self::INVOICE_NO)),
+            invoiceNumber: $this->labeledField($lines, $this->re(self::INVOICE_NO), exclude: $this->re(self::OTHER_DOC_NO)),
             poNumber: $this->labeledField($lines, $this->re(self::PO_NO)),
             accountNumber: $this->labeledField($lines, $this->re(self::ACCOUNT_NO)),
-            issueDate: $this->dateField($lines, $this->re(self::DATE), $dayFirst, $excludeDates),
+            issueDate: $this->dateField($lines, $this->re(self::ISSUE_DATE), $dayFirst, $this->re(self::DUE_DATE))
+                ?? $this->dateField($lines, $this->re(self::DATE), $dayFirst, $excludeDates),
             dueDate: $this->dateField($lines, $this->re(self::DUE_DATE), $dayFirst),
             paymentDate: $this->dateField($lines, $this->re(self::PAY_DATE), $dayFirst, layoutAware: true, includeTime: true)
                 ?? ($type === DocumentType::PaymentSlip ? $this->headlineDate($lines, $dayFirst) : null),
@@ -169,7 +190,7 @@ final class HeuristicExtractor implements DocumentExtractor
             shipping: $this->moneyField($lines, $this->re(self::SHIPPING), $currency),
             total: $total,
             amountPaid: $amountPaid,
-            balanceDue: $this->moneyField($lines, $this->re(self::BALANCE_DUE), $currency),
+            balanceDue: $balanceDue,
             taxes: $taxes,
             lineItems: $this->extractLineItems($lines, $currency),
             payment: $this->extractPayment($lines, $text),
@@ -194,6 +215,7 @@ final class HeuristicExtractor implements DocumentExtractor
             (bool) preg_match('/credit\s*note|nota\s*kredit|贷记单|貸記單|信用票据/iu', $text) => DocumentType::CreditNote,
             (bool) preg_match('/expense\s*(?:report|claim|reimbursement|statement)|tuntutan\s*(?:perbelanjaan|belanja)|penyata\s*perbelanjaan|报销单|報銷單|费用报销|費用報銷/iu', $text) => DocumentType::Expense,
             (bool) preg_match('/payment\s*(?:slip|advice|receipt|result|confirmation|successful|success)|transaction\s*type[\s\S]*\bsuccessful\b|transaction\s*(?:summary|reference)|money\s*paid|recipient\s*(?:reference|name)|duit\s*now|duitnow|remittance|transfer\s*(?:receipt|slip|successful|success)|pembayaran\s*(?:berjaya|berhasil|selesai)|transaksi\s*(?:berjaya|berhasil)|resit\s*bayaran|slip\s*(?:bayaran|pembayaran)|penyata\s*bayaran|付款(?:成功|完成|单|單|凭证|憑證|收据|收據|方式)|支付(?:成功|完成)|交易(?:成功|类型|類型|摘要)|电子钱包参考编号|電子錢包參考編號|转账(?:成功|凭证|回单)|轉賬(?:成功|憑證|回單)|汇款单|匯款單/iu', $text) => DocumentType::PaymentSlip,
+            (bool) preg_match('/\bbil\s*(?:elektrik|air|telefon|internet|utiliti)\b|\b(?:electricity|water|utility|phone|mobile|internet|broadband|gas)\s*bill\b|\bbill\s*(?:statement|date|summary)\b|\btarikh\s*bil\b|\bstatement\s*of\s*account\b|\bpenyata\s*akaun\b|电费单|電費單|水费单|水費單|账单|賬單/iu', $text) => DocumentType::Bill,
             (bool) preg_match('/tax\s*invoice|invoice|invois(?:\s*cukai)?|发票|發票|税单|稅單/iu', $text) => DocumentType::Invoice,
             (bool) preg_match('/official\s*receipt|receipt|resit|收据|收據|收条|收條/iu', $text) => DocumentType::Receipt,
             (bool) preg_match('/statement|penyata|\bbill\b|\bbil\b|账单|賬單|结单|結單/iu', $text) => DocumentType::Bill,
@@ -223,10 +245,7 @@ final class HeuristicExtractor implements DocumentExtractor
     {
         $merchant = $this->merchantName($lines);
         if ($merchant !== null && $this->isPlausibleName($merchant)) {
-            $name = trim($merchant);
-            if (preg_match('/\bSDN\.?$/iu', $name)) {
-                $name .= ' BHD';
-            }
+            $name = $this->companyName($merchant);
 
             return new Party(name: $name);
         }
@@ -240,11 +259,41 @@ final class HeuristicExtractor implements DocumentExtractor
             if (preg_match($this->re(self::INVOICE_NO . '|' . self::DATE . '|' . self::MERCHANT . '|receipt|resit|invoice|invois|payment\s*(?:result|slip)|发票|收据|收據'), $line)) {
                 continue;
             }
+            if ($this->isHeaderNoise($line)) {
+                continue;
+            }
 
-            return new Party(name: $line);
+            return new Party(name: $this->companyName($line));
         }
 
         return null;
+    }
+
+    /**
+     * Print headers that are not the issuer: page numbers, copy markers,
+     * contact details, bare numbers or dates.
+     */
+    private function isHeaderNoise(string $line): bool
+    {
+        return (bool) preg_match(
+            '/^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|halaman\s*\d+.*|第\s*\d+\s*页.*'
+            . '|(?:original|copy|duplicate|triplicate|customer\s*copy|merchant\s*copy|office\s*copy|salinan(?:\s*\w+)?|asal|正本|副本)'
+            . '|(?:tel|phone|fax|faks|h\/?p|e-?mail|emel|website|www\.|https?:\/\/).*'
+            . '|[\d\s\-\/.:,()+#*]+)$/iu',
+            trim($line),
+        );
+    }
+
+    /** A company name without its registration number ("Contoh Trading (SA0000000-X)"). */
+    private function companyName(string $name): string
+    {
+        $name = trim($name);
+        $name = trim(preg_replace('/\s*[\(\[]\s*(?:(?:co\.?\s*)?(?:reg(?:istration)?\.?\s*)?(?:no\.?\s*)?)?(?=[^)\]]*\d)[A-Z0-9][A-Z0-9\-\/ .]{3,}[\)\]]\s*$/iu', '', $name) ?? $name);
+        if (preg_match('/\bSDN\.?$/iu', $name)) {
+            $name .= ' BHD';
+        }
+
+        return $name;
     }
 
     /**
@@ -260,7 +309,12 @@ final class HeuristicExtractor implements DocumentExtractor
                 continue;
             }
 
-            $inline = ltrim(trim(substr($line, $m[0][1] + strlen($m[0][0]))), " \t:#-.）)");
+            $rest = substr($line, $m[0][1] + strlen($m[0][0]));
+            if (preg_match('/^\s*(?:tin|id|reg(?:istration)?|no\.?|number|code|address|addr|tel|phone|fax|e-?mail|sst|gst|msic|signature|account|bank|contact)\b/iu', $rest)) {
+                continue;
+            }
+
+            $inline = ltrim(trim($rest), " \t:#-.）)");
             if ($inline !== '' && $this->isPlausibleName($inline)) {
                 return $inline;
             }
@@ -313,10 +367,10 @@ final class HeuristicExtractor implements DocumentExtractor
      * Find a labeled string value: the text after a label on the same line, or
      * the next non-empty line if the label sits alone.
      */
-    private function labeledField(array $lines, string $pattern, bool $layoutAware = false): ?Field
+    private function labeledField(array $lines, string $pattern, bool $layoutAware = false, ?string $exclude = null): ?Field
     {
         foreach ($lines as $i => $line) {
-            if (! preg_match($pattern, $line, $m, PREG_OFFSET_CAPTURE)) {
+            if (! preg_match($pattern, $line, $m, PREG_OFFSET_CAPTURE) || ($exclude !== null && preg_match($exclude, $line))) {
                 continue;
             }
 
@@ -414,6 +468,9 @@ final class HeuristicExtractor implements DocumentExtractor
                 foreach ($candidates as $candidate) {
                     $money = $this->lastAmount($candidate, $currency, $loose);
                     if ($money !== null) {
+                        if ($loose && $found !== null) {
+                            continue 3; // keep the earlier real amount
+                        }
                         $field = new Field($money, self::CONF_LABELED, trim($candidate));
                         if (! $lastMatch) {
                             return $field;
@@ -482,13 +539,23 @@ final class HeuristicExtractor implements DocumentExtractor
         $taxes   = [];
         $pattern = $this->re(self::TAX);
 
-        foreach ($lines as $line) {
-            if (! preg_match($pattern, $line)) {
+        $skip    = $this->re(self::TAX_ID . '|' . self::TAX_INCL);
+
+        foreach ($lines as $i => $line) {
+            if (! preg_match($pattern, $line) || preg_match($skip, $line)) {
                 continue;
             }
 
-            $rate   = preg_match('/(\d{1,2}(?:\.\d+)?)\s*%/', $line, $rm) ? (float) $rm[1] : null;
-            $amount = $this->lastAmount($line, $currency, false) ?? $this->lastAmount($line, $currency, true);
+            $rate = preg_match('/(\d{1,2}(?:\.\d+)?)\s*%/', $line, $rm) ? (float) $rm[1] : null;
+            // The rate ("8%", "(6%)") is not the amount
+            $bare   = preg_replace('/\(?\s*\d{1,2}(?:\.\d+)?\s*%\s*\)?/u', ' ', $line) ?? $line;
+            $amount = $this->lastAmount($bare, $currency, false) ?? $this->lastAmount($bare, $currency, true);
+
+            // "SST 10%" with the amount alone on the next line
+            if ($amount === null && ($next = $this->nextNonEmpty($lines, $i)) !== null
+                && preg_match('/^\s*' . self::MONEY_STRICT . '\s*$/u', $next)) {
+                $amount = $this->lastAmount($next, $currency, false);
+            }
 
             if ($rate === null && $amount === null) {
                 continue;

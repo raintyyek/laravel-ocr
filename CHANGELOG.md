@@ -10,6 +10,72 @@ See [VERSIONING.md](VERSIONING.md) for the release policy and roadmap.
 
 _Nothing yet._
 
+## [1.6.0] - 2026-12-14
+
+### Fixed
+
+- **AWS Textract could not read PDFs through `Ocr::extract()`.** The S3
+  passthrough was applied to `recognize()` / `run()` only, so extraction sent
+  the file as inline bytes and failed with *"AWS Textract cannot OCR a PDF from
+  inline bytes"*. `extract()` now lets Textract read S3 sources in place.
+
+### Added
+
+- **Multi-page PDF / TIFF with AWS Textract.** A PDF Textract refuses
+  synchronously (more than one page, too large) is read with the asynchronous
+  `StartDocumentTextDetection` / `StartExpenseAnalysis` job, polled with
+  back-off until done (`ocr.engines.aws.async`: `mode`, `poll_seconds`,
+  `max_poll_seconds`, `timeout_seconds`), every result page collected.
+- **PDFs that are not in S3** (bytes, local path, URL) are copied to a staging
+  S3 disk (`ocr.engines.aws.staging.disk` / `OCR_AWS_STAGING_DISK`, default the
+  `ocr.s3.disk` disk when it has a bucket), read, and deleted afterwards.
+- AnalyzeExpense merges the expense documents of every page
+  (`AwsExpenseExtractor::mergeExpenseDocuments()`).
+- `ocr.engines.aws.client` — extra AWS SDK client options (endpoint, http, retries…).
+- `ImageSource::name()`; `ImageSource::s3()` also locates a `fromStorage()`
+  source on a disk with a bucket.
+- `ExtractedDocument::withMeta()`; Textract results report `meta['pages']` and
+  `meta['textract_mode']`.
+
+### Improved — heuristic extraction of invoices and bills
+
+- **Utility, telco and account statements** are typed `bill` (`Bil Elektrik`,
+  `Bil Air`, `Bill Statement`, `Tarikh Bil`, `Statement of Account`, 账单…).
+- **Document numbers:** credit / debit note numbers, bill and statement
+  numbers, e-invoice codes, `Invoice #:` / `Receipt #:`; a reference to another
+  document (`Original Invoice No`) is no longer taken as the document's number.
+- **Issue date:** explicit labels (`Invoice Date`, `Bill Date`, `Date of issue`,
+  `Invoice Date and Time`, `Tarikh Bil`, 开票日期…) are preferred over a generic
+  `Date`.
+- **Due date:** `Sila bayar sebelum`, `Pay by / before`, `Due by / on`, 最后付款日….
+- **Subtotal:** `Net amount`, `Total excluding tax`, `Amount before tax`,
+  `Jumlah sebelum cukai`, 不含税金额.
+- **Taxes:** tax registration numbers (`SST ID`, `TIN`) and totals stated with
+  or without tax (`Total Including Tax`, 价税合计) are no longer read as tax
+  amounts; the rate (`8%`) is never taken as the amount; an amount on the line
+  below its tax label is read.
+- **Total:** `Total Items: 3`, `Total Savings`, `Total Tax`… are not the
+  document total, and a bare number never replaces an amount found earlier; an
+  invoice or bill that states only `Amount due` uses it as its total.
+- **Balance due:** a previous / opening balance (`Previous Balance`,
+  `Tunggakan`, `Baki terdahulu`) is not the balance due.
+- **Vendor:** page numbers, copy markers (`ORIGINAL`, `Salinan`), contact lines
+  and bare numbers above the letterhead are skipped; a trailing company
+  registration number is dropped (`Contoh Trading (SA0000000-X)`); a label such
+  as `Supplier TIN` / `Merchant ID` is not taken as the name.
+
+### Testing
+
+- Corpus grown to **64 documents / 527 target fields** (cloud, SaaS, productivity
+  suite and European invoices, electricity / water / telco bills, petrol, grocery,
+  café and restaurant receipts, LHDN e-invoice, credit / debit notes, Chinese
+  invoices and receipts, labels and values on separate lines), still gated at
+  **100%**.
+- AWS Textract routing tests with the SDK's MockHandler (bytes, S3 in place,
+  one-page and multi-page PDF, staging, failed jobs, AnalyzeExpense page merge,
+  `extract()` passthrough).
+- The accuracy assertions compare floats (`344/344` is `int 1` in PHP).
+
 ## [1.5.0] - 2026-07-16
 
 ### Added

@@ -164,7 +164,8 @@ final class ImageSource
 
     /**
      * S3 locator (bucket + key) for engines such as AWS Textract that can read
-     * the object in place without downloading it. The bucket is read from the
+     * the object in place without downloading it. Also for a Storage source
+     * whose disk has a bucket (an S3 disk). The bucket is read from the
      * disk's `config/filesystems.php` entry. Returns null for non-S3 sources or
      * when the disk has no bucket configured (the caller then falls back to
      * downloading the bytes).
@@ -173,11 +174,12 @@ final class ImageSource
      */
     public function s3(): ?array
     {
-        if ($this->type !== SourceType::S3) {
+        if ($this->type !== SourceType::S3 && $this->type !== SourceType::Storage) {
             return null;
         }
 
-        $disk   = $this->disk();
+        // A Storage source on a disk with a bucket (an S3 disk) is an S3 object too
+        $disk   = $this->type === SourceType::S3 ? $this->disk() : (string) $this->ref['disk'];
         $bucket = config("filesystems.disks.{$disk}.bucket");
 
         if (empty($bucket)) {
@@ -194,6 +196,19 @@ final class ImageSource
             'key'     => $key,
             'version' => null,
         ];
+    }
+
+    /**
+     * The file name / object key / URL the source points at (for format
+     * detection by extension), or null for in-memory bytes.
+     */
+    public function name(): ?string
+    {
+        return match ($this->type) {
+            SourceType::Path, SourceType::S3, SourceType::Storage => (string) $this->ref['path'],
+            SourceType::Url   => (string) $this->ref['url'],
+            SourceType::Bytes => null,
+        };
     }
 
     /** The original URL when built from one, otherwise null. */

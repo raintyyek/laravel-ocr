@@ -219,6 +219,10 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_SESSION_TOKEN=                        # optional (temporary credentials)
 AWS_DEFAULT_REGION=ap-southeast-1
+OCR_AWS_STAGING_DISK=                     # S3 disk for PDFs not already in S3 (default: OCR_S3_DISK)
+OCR_AWS_STAGING_PATH=ocr-textract         # folder for those temporary copies
+OCR_AWS_ASYNC=auto                        # auto | always | never (multi-page PDF jobs)
+OCR_AWS_ASYNC_TIMEOUT=180                 # seconds to wait for a multi-page job
 
 # ── Result shaping ────────────────────────────────────────────────────
 OCR_MIN_CONFIDENCE=0.0                    # drop blocks below this (0 = keep all)
@@ -331,9 +335,31 @@ credentials come from `config/filesystems.php`, never from this package.
 Behaviour is engine-aware:
 
 - **AWS Textract** reads the object *in place* using the disk's bucket — no
-  download, no bandwidth.
+  download, no bandwidth. This applies to `Ocr::extract()` as well as
+  `Ocr::recognize()` / `Ocr::run()`, and to a `fromStorage()` source on a disk
+  that has a bucket.
 - **Every other engine** downloads the bytes through the same disk
   (`Storage::disk(...)->get($key)`).
+
+#### PDF and TIFF with AWS Textract
+
+Textract's synchronous API reads PDF / TIFF **only from S3**, and **one page**
+only; longer documents (up to 3,000 pages) need its asynchronous jobs, which
+also read from S3. The package handles this for the Textract engine and the
+AnalyzeExpense extractor:
+
+| Document                     | What happens                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| JPEG / PNG                   | Synchronous: bytes, or the S3 object in place.                               |
+| PDF / TIFF in S3             | Synchronous first (one page); when Textract refuses it (more pages, too large) the asynchronous job is started and polled until done. |
+| PDF / TIFF elsewhere         | Copied to the staging S3 disk (`OCR_AWS_STAGING_DISK`, default `OCR_S3_DISK`), read as above, then deleted. Without an S3 disk, an `OcrConfigurationException` explains what to set. |
+
+The bucket must be in the Textract region (`AWS_DEFAULT_REGION`), and the
+credentials need `s3:GetObject` (plus `s3:PutObject` / `s3:DeleteObject` on the
+staging folder) besides the Textract permissions. Results carry
+`meta['pages']` and `meta['textract_mode']` (`sync` / `async`). AnalyzeExpense
+merges the expense documents of all pages (the first page's fields win, later
+pages fill the gaps — e.g. a total on the last page — and all line items are kept).
 
 ### Per-call options
 

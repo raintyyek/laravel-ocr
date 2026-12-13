@@ -70,6 +70,8 @@ class OcrService
         $engine    = (string) ($options['engine'] ?? $this->config->get('ocr.default', 'google'));
         $image     = $this->normalizeSource($source);
         $extractor = $this->extractors->for($engine, $options);
+        // Textract reads an S3 source in place (needed for PDF), for extraction too
+        $options   = $this->applyS3Passthrough($engine, $image, $options);
 
         // No persistence when call logging is disabled — behave statelessly.
         if (! $this->databaseEnabled()) {

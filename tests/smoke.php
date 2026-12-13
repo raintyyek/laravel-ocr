@@ -48,6 +48,9 @@ namespace {
             'payment_remark' => $doc->payment?->remark,
             'payment_method' => $doc->payment?->method,
             'paid' => $doc->payment?->paid,
+            'po_number' => $doc->poNumber?->value,
+            'discount_total' => $doc->discountTotal?->value->amount,
+            'shipping' => $doc->shipping?->value->amount,
             'line_items_min' => count($doc->lineItems),
             default => throw new \InvalidArgumentException("Unknown expected field: {$key}"),
         };

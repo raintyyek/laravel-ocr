@@ -429,4 +429,228 @@ return [
             'subtotal' => '500.00', 'tax_total' => '25.00', 'total' => '525.00',
         ],
     ],
+    // ---------------------------------------------------------------------
+    // 1.6.0: invoices and bills of everyday kinds (cloud / SaaS, utilities,
+    // telco, fuel, restaurants, LHDN e-invoices, credit notes, foreign formats)
+    // ---------------------------------------------------------------------
+    [
+        'name' => 'Cloud provider invoice in USD with month-name dates',
+        'locale' => 'en_MY',
+        'text' => "Nimbus Cloud Services, Inc.\nTax Invoice\nInvoice Number: 2026123456\nInvoice Date: December 2, 2026\nAccount number: 123456789012\nBilling period: November 1 - November 30, 2026\nBill to Address:\nContoh Niaga Sdn Bhd\nKuala Lumpur, Malaysia\nCharges  USD 120.50\nService Tax (8%)  USD 9.64\nTotal amount due  USD 130.14\nDue date: January 1, 2027",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'USD', 'vendor' => 'Nimbus Cloud Services, Inc.',
+            'invoice_number' => '2026123456', 'issue_date' => '2026-12-02', 'due_date' => '2027-01-01',
+            'account_number' => '123456789012', 'tax_total' => '9.64', 'total' => '130.14',
+        ],
+    ],
+    [
+        'name' => 'SaaS invoice (card-processor style)',
+        'locale' => 'en_US',
+        'text' => "Invoice\nInvoice number  A1B2C3D4-0007\nDate of issue  December 1, 2026\nDate due  December 1, 2026\nLumen Deploy Inc.\n100 Example Street #200\nSampletown, Oregon 97000\nUnited States\nBill to\nContoh Niaga\n\$20.00 USD due December 1, 2026\nPay online\nDescription  Qty  Unit price  Amount\nPro plan  1  \$20.00  \$20.00\nSubtotal  \$20.00\nTotal  \$20.00\nAmount due  \$20.00 USD",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'USD', 'vendor' => 'Lumen Deploy Inc.',
+            'invoice_number' => 'A1B2C3D4-0007', 'issue_date' => '2026-12-01', 'due_date' => '2026-12-01',
+            'subtotal' => '20.00', 'total' => '20.00', 'balance_due' => '20.00', 'line_items_min' => 1,
+        ],
+    ],
+    [
+        'name' => 'Productivity suite invoice with short month dates',
+        'locale' => 'en_MY',
+        'text' => "Orbit Apps Asia Pte. Ltd.\nInvoice\nInvoice number: 5123456789\nBilling ID: 1234-5678-9012\nIssue date: Dec 1, 2026\nSummary for Nov 1, 2026 - Nov 30, 2026\nSubtotal in MYR  RM 72.00\nService tax (8%)  RM 5.76\nTotal in MYR  RM 77.76",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'MYR', 'vendor' => 'Orbit Apps Asia Pte. Ltd.',
+            'invoice_number' => '5123456789', 'issue_date' => '2026-12-01',
+            'subtotal' => '72.00', 'tax_total' => '5.76', 'total' => '77.76',
+        ],
+    ],
+    [
+        'name' => 'European invoice with decimal commas and net amount',
+        'locale' => 'en_MY',
+        'text' => "Bergwerk Hosting GmbH\nRechnung / Invoice\nInvoice No.: R0012345678\nInvoice date: 01.12.2026\nNet amount  € 40,00\nVAT 19%  € 7,60\nTotal  € 47,60",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'EUR', 'vendor' => 'Bergwerk Hosting GmbH',
+            'invoice_number' => 'R0012345678', 'issue_date' => '2026-12-01',
+            'subtotal' => '40.00', 'tax_total' => '7.60', 'total' => '47.60',
+        ],
+    ],
+    [
+        'name' => 'Electricity bill (Malay)',
+        'locale' => 'ms_MY',
+        'text' => "SYARIKAT ELEKTRIK CONTOH BERHAD\nBIL ELEKTRIK\nNo. Akaun: 220012345678\nNo. Invois: 1234567890\nTarikh Bil: 05.12.2026\nTempoh Bil: 05.11.2026 - 04.12.2026\nCaj Semasa RM 245.30\nTunggakan RM 0.00\nJumlah Perlu Dibayar RM 245.30\nTarikh Akhir Bayaran: 26.12.2026",
+        'expected' => [
+            'type' => 'bill', 'currency' => 'MYR', 'vendor' => 'SYARIKAT ELEKTRIK CONTOH BERHAD',
+            'account_number' => '220012345678', 'invoice_number' => '1234567890',
+            'issue_date' => '2026-12-05', 'due_date' => '2026-12-26', 'total' => '245.30',
+        ],
+    ],
+    [
+        'name' => 'Water bill with pay-before due date',
+        'locale' => 'ms_MY',
+        'text' => "Syarikat Air Contoh Sdn Bhd\nBIL AIR\nNo. Akaun: 1234567890\nTarikh Bil: 03/12/2026\nCaj Semasa: RM 32.40\nTunggakan: RM 10.00\nJumlah Perlu Dibayar: RM 42.40\nSila bayar sebelum 24/12/2026",
+        'expected' => [
+            'type' => 'bill', 'currency' => 'MYR', 'vendor' => 'Syarikat Air Contoh Sdn Bhd',
+            'account_number' => '1234567890', 'issue_date' => '2026-12-03', 'due_date' => '2026-12-24', 'total' => '42.40',
+        ],
+    ],
+    [
+        'name' => 'Telco bill statement with previous balance',
+        'locale' => 'en_MY',
+        'text' => "Talian Pantas Broadband Sdn Bhd\nBill Statement\nAccount No  1-23456789\nBill Date  10 Dec 2026\nBill No  B0123456789\nPayment Due Date  30 Dec 2026\nPrevious Balance  RM 158.00\nPayment Received  RM 158.00\nCurrent Charges  RM 146.28\nTotal Amount Due  RM 146.28",
+        'expected' => [
+            'type' => 'bill', 'currency' => 'MYR', 'vendor' => 'Talian Pantas Broadband Sdn Bhd',
+            'account_number' => '1-23456789', 'invoice_number' => 'B0123456789',
+            'issue_date' => '2026-12-10', 'due_date' => '2026-12-30', 'total' => '146.28', 'balance_due' => '146.28',
+        ],
+    ],
+    [
+        'name' => 'Petrol station receipt',
+        'locale' => 'en_MY',
+        'text' => "STESEN MINYAK JALAN CONTOH\nKedai Mesra\nReceipt No: 0012-3456\nDate: 12/12/2026 08:41\nRON 95  30.12 L  RM 2.05  RM 61.75\nTotal RM 61.75\nCard RM 61.75\nChange RM 0.00",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => 'STESEN MINYAK JALAN CONTOH',
+            'invoice_number' => '0012-3456', 'issue_date' => '2026-12-12', 'total' => '61.75',
+        ],
+    ],
+    [
+        'name' => 'Restaurant receipt with SST ID, service charge and change',
+        'locale' => 'ms_MY',
+        'text' => "Restoran Mawar Contoh\nSST ID: W10-0000-31000000\nResit No: R-55821\nTarikh: 13/12/2026 13:05\nNasi Lemak Ayam  2  RM 12.50  RM 25.00\nTeh Tarik  2  RM 3.00  RM 6.00\nSubtotal RM 31.00\nService Charge 10% RM 3.10\nSST 6% RM 2.05\nTotal RM 36.15\nTunai RM 50.00\nBaki RM 13.85",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => 'Restoran Mawar Contoh',
+            'invoice_number' => 'R-55821', 'issue_date' => '2026-12-13',
+            'subtotal' => '31.00', 'tax_total' => '2.05', 'total' => '36.15', 'line_items_min' => 2,
+        ],
+    ],
+    [
+        'name' => 'LHDN MyInvois e-invoice',
+        'locale' => 'en_MY',
+        'text' => "e-Invoice\nSyarikat Teknologi Contoh Sdn Bhd\nSupplier TIN: C00000000010\nSupplier Registration No: 202001000000\ne-Invoice Type: 01 - Invoice\ne-Invoice Code: INV-000245\nUnique Identifier No: EXAMPLE0UUID001\nOriginal Invoice Ref. No: Not Applicable\nInvoice Date and Time: 2026-12-10 14:22:05\nBuyer TIN: C00000000020\nClassification  Description  Quantity  Unit Price  Amount\n022  Software maintenance  1  1,000.00  1,000.00\nTotal Excluding Tax  1,000.00\nTax Amount  80.00\nTotal Including Tax  1,080.00\nTotal Payable Amount  1,080.00\nValidated at 2026-12-10 14:25:31",
+        'expected' => [
+            'type' => 'invoice', 'vendor' => 'Syarikat Teknologi Contoh Sdn Bhd',
+            'invoice_number' => 'INV-000245', 'issue_date' => '2026-12-10',
+            'subtotal' => '1000.00', 'tax_total' => '80.00', 'total' => '1080.00', 'line_items_min' => 1,
+        ],
+    ],
+    [
+        'name' => 'Credit note with original invoice reference',
+        'locale' => 'en_MY',
+        'text' => "Contoh Office Supplies Sdn Bhd\nCREDIT NOTE\nCredit Note No: CN-2026-014\nDate: 11/12/2026\nOriginal Invoice No: INV-2026-0981\nReason: Damaged goods returned\nA4 Paper Box  1  RM 120.00  RM 120.00\nSubtotal RM 120.00\nSST 10% RM 12.00\nTotal Credit RM 132.00",
+        'expected' => [
+            'type' => 'credit_note', 'currency' => 'MYR', 'vendor' => 'Contoh Office Supplies Sdn Bhd',
+            'invoice_number' => 'CN-2026-014', 'issue_date' => '2026-12-11',
+            'subtotal' => '120.00', 'tax_total' => '12.00', 'total' => '132.00',
+        ],
+    ],
+    [
+        'name' => 'Supplier invoice with PO, discount, shipping, part payment',
+        'locale' => 'en_MY',
+        'text' => "Contoh Parts Trading\nINVOICE\nInvoice #: GP-7781\nPO Number: PO-55120\nInvoice Date: 2026-12-01\nTerms: Net 30\nDue Date: 2026-12-31\nItem  Qty  Rate  Amount\nBearing 6204  10  RM 8.50  RM 85.00\nV-Belt A42  4  RM 12.00  RM 48.00\nSubtotal  RM 133.00\nDiscount  RM 13.30\nShipping  RM 15.00\nSST 8%  RM 9.58\nTotal  RM 144.28\nAmount Paid  RM 50.00\nBalance Due  RM 94.28",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'MYR', 'vendor' => 'Contoh Parts Trading',
+            'invoice_number' => 'GP-7781', 'po_number' => 'PO-55120', 'issue_date' => '2026-12-01', 'due_date' => '2026-12-31',
+            'subtotal' => '133.00', 'discount_total' => '13.30', 'shipping' => '15.00', 'tax_total' => '9.58',
+            'total' => '144.28', 'amount_paid' => '50.00', 'balance_due' => '94.28', 'line_items_min' => 2,
+        ],
+    ],
+    [
+        'name' => 'Chinese VAT invoice with tax-inclusive total',
+        'locale' => 'zh_CN',
+        'text' => "示例云端科技有限公司\n增值税普通发票\n发票号码：12345678\n开票日期：2026年12月08日\n项目名称  数量  单价  金额\n云服务器  1  500.00  500.00\n合计  ¥500.00\n税额  ¥30.00\n价税合计  ¥530.00",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'CNY', 'vendor' => '示例云端科技有限公司', 'language' => 'zh',
+            'invoice_number' => '12345678', 'issue_date' => '2026-12-08', 'tax_total' => '30.00', 'total' => '530.00',
+        ],
+    ],
+    [
+        'name' => 'Chinese bookshop receipt in MYR',
+        'locale' => 'zh_CN',
+        'text' => "示例书局\n收据\n收据号码：R889120\n日期：2026-12-09\n中文书  2  RM 25.00  RM 50.00\n总计 RM 50.00\n现金 RM 50.00",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => '示例书局', 'language' => 'zh',
+            'invoice_number' => 'R889120', 'issue_date' => '2026-12-09', 'total' => '50.00',
+        ],
+    ],
+    [
+        'name' => 'Ride-hailing e-receipt',
+        'locale' => 'en_MY',
+        'text' => "RideKita\nYour RideKita E-Receipt\nBooking ID: A-7KPQ2XYZ3\nPicked up on 12 Dec 2026, 09:14 AM\nFare  RM 18.00\nPlatform fee  RM 1.00\nTotal Paid  RM 19.00\nPaid by  Card ending 0000",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => 'RideKita', 'total' => '19.00',
+        ],
+    ],
+    [
+        'name' => 'Invoice with labels and values on separate lines',
+        'locale' => 'en_MY',
+        'text' => "Kilang Plastik Contoh Sdn Bhd\nINVOICE\nInvoice No.\nKPC/2026/1207\nInvoice Date\n07/12/2026\nDue Date\n06/01/2027\nPlastic container 20L  50  RM 9.00  RM 450.00\nSub Total\nRM 450.00\nSST 10%\nRM 45.00\nTotal Payable\nRM 495.00",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'MYR', 'vendor' => 'Kilang Plastik Contoh Sdn Bhd',
+            'invoice_number' => 'KPC/2026/1207', 'issue_date' => '2026-12-07', 'due_date' => '2027-01-06',
+            'subtotal' => '450.00', 'tax_total' => '45.00', 'total' => '495.00', 'line_items_min' => 1,
+        ],
+    ],
+    [
+        'name' => 'Grocery POS receipt with item count after the total',
+        'locale' => 'ms_MY',
+        'text' => "88 Kedai Contoh\nNo. Resit: 0101-2026-009988\nTarikh: 14/12/2026 19:22\nCoklat Malt 1kg  1  RM 32.90  RM 32.90\nRoti Putih  2  RM 4.20  RM 8.40\nSub Total  RM 41.30\nRounding Adj  RM 0.00\nTotal  RM 41.30\nCash  RM 50.00\nChange  RM 8.70\nTotal Items: 3",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => '88 Kedai Contoh',
+            'invoice_number' => '0101-2026-009988', 'issue_date' => '2026-12-14',
+            'subtotal' => '41.30', 'total' => '41.30', 'line_items_min' => 2,
+        ],
+    ],
+    [
+        'name' => 'Invoice under page / copy headers with company number',
+        'locale' => 'en_MY',
+        'text' => "Page 1 of 1\nORIGINAL\nContoh Hardware Trading (SA0000000-X)\nNo. 12, Jalan Besi 3, 80000 Bandar Contoh\nTel: 07-1234567\nINVOICE\nInvoice No: SH-00921\nDate: 14-12-2026\nCement 50kg  10  RM 21.00  RM 210.00\nTotal  RM 210.00",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'MYR', 'vendor' => 'Contoh Hardware Trading',
+            'invoice_number' => 'SH-00921', 'issue_date' => '2026-12-14', 'total' => '210.00', 'line_items_min' => 1,
+        ],
+    ],
+    [
+        'name' => 'Debit note',
+        'locale' => 'en_MY',
+        'text' => "Contoh Logistics Sdn Bhd\nDEBIT NOTE\nDebit Note No: DN-2026-031\nDate: 09/12/2026\nBeing additional handling charges\nHandling charges  RM 80.00\nTotal  RM 80.00",
+        'expected' => [
+            'currency' => 'MYR', 'vendor' => 'Contoh Logistics Sdn Bhd',
+            'invoice_number' => 'DN-2026-031', 'issue_date' => '2026-12-09', 'total' => '80.00',
+        ],
+    ],
+    [
+        'name' => 'Hotel invoice with two taxes and a negative discount',
+        'locale' => 'en_MY',
+        'text' => "Hotel Contoh Pantai Sdn Bhd\nTAX INVOICE\nInvoice No: HSP-88120\nInvoice Date: 12/12/2026\nRoom Deluxe  2  RM 250.00  RM 500.00\nSubtotal  RM 500.00\nMember Discount  -RM 50.00\nService Tax 8%  RM 36.00\nTourism Tax  RM 20.00\nTotal Discount: RM 50.00\nTotal  RM 506.00",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'MYR', 'vendor' => 'Hotel Contoh Pantai Sdn Bhd',
+            'invoice_number' => 'HSP-88120', 'issue_date' => '2026-12-12',
+            'subtotal' => '500.00', 'discount_total' => '50.00', 'tax_total' => '56.00', 'total' => '506.00',
+        ],
+    ],
+    [
+        'name' => 'Cafe receipt with prices inclusive of SST',
+        'locale' => 'en_MY',
+        'text' => "Kopi Contoh Mid Town\nReceipt #: KK-771203\nDate: 14/12/2026 10:02\nIced Latte  1  RM 13.90\nCroissant  1  RM 8.50\nTotal  RM 22.40\nAll prices are inclusive of SST\nPaid by: eWallet",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'MYR', 'vendor' => 'Kopi Contoh Mid Town',
+            'invoice_number' => 'KK-771203', 'issue_date' => '2026-12-14', 'total' => '22.40',
+        ],
+    ],
+    [
+        'name' => 'Traditional Chinese restaurant receipt',
+        'locale' => 'zh_HK',
+        'text' => "示例酒家\n收據\n收據號碼：HK-20261214-07\n日期：2026/12/14\n點心拼盤  1  HK$ 128.00\n服務費 10%  HK$ 12.80\n合計  HK$ 140.80",
+        'expected' => [
+            'type' => 'receipt', 'currency' => 'HKD', 'vendor' => '示例酒家', 'language' => 'zh',
+            'invoice_number' => 'HK-20261214-07', 'issue_date' => '2026-12-14', 'total' => '140.80',
+        ],
+    ],
+    [
+        'name' => 'SaaS invoice with only an amount due',
+        'locale' => 'en_US',
+        'text' => "Notebook Labs, Inc.\nInvoice\nInvoice number  NB-2026-12\nDate of issue  Dec 3, 2026\nNotebook Plus  1  \$10.00  \$10.00\nAmount due  \$10.00 USD",
+        'expected' => [
+            'type' => 'invoice', 'currency' => 'USD', 'vendor' => 'Notebook Labs, Inc.',
+            'invoice_number' => 'NB-2026-12', 'issue_date' => '2026-12-03', 'total' => '10.00', 'balance_due' => '10.00',
+        ],
+    ],
 ];

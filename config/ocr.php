@@ -63,6 +63,28 @@ return [
             // When true, images are uploaded inline as bytes. When false, you
             // must pass an S3 object reference via the recognize() options.
             'inline_bytes' => true,
+
+            // PDF / TIFF: Textract reads them from S3 only (one page
+            // synchronously, up to 3,000 pages with an asynchronous job). A
+            // PDF that is not in S3 is copied to this S3 disk for the read and
+            // deleted afterwards. Null = the `ocr.s3.disk` disk when it has a
+            // bucket. The bucket must be in the Textract region.
+            'staging' => [
+                'disk' => env('OCR_AWS_STAGING_DISK'),
+                'path' => env('OCR_AWS_STAGING_PATH', 'ocr-textract'),
+            ],
+
+            // Asynchronous jobs (multi-page PDF / TIFF). mode: auto (synchronous
+            // first, the job when Textract refuses it), always, or never.
+            'async' => [
+                'mode'             => env('OCR_AWS_ASYNC', 'auto'),
+                'poll_seconds'     => 1.5,
+                'max_poll_seconds' => 5,
+                'timeout_seconds'  => (int) env('OCR_AWS_ASYNC_TIMEOUT', 180),
+            ],
+
+            // Extra AWS SDK client options (endpoint, http, retries, …).
+            'client' => [],
         ],
 
     ],
